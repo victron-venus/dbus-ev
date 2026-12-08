@@ -15,7 +15,7 @@ WINDOWS = {
 }
 
 
-async def async_setup_entry(hass, entry, async_add_entities):
+async def async_setup_entry(hass, entry, async_add_entities):  # NOSONAR S7503: required HA callback
     coordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([Window(coordinator, key, field) for key, field in WINDOWS.items()])
 
