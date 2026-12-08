@@ -24,7 +24,7 @@ from .helper import CoordinatesHelper as ch
 LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup_entry(
+async def async_setup_entry(  # NOSONAR S7503: required HA callback
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
@@ -52,7 +52,7 @@ async def async_setup_entry(
 
     async_add_entities(sensor_list, True)
 
-    async def discover(car):
+    async def discover(car):  # NOSONAR S7503: required HA callback
         devices = []
         for key, value in DEVICE_TRACKER.items():
             device = MercedesMEDeviceTracker(

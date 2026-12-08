@@ -150,44 +150,64 @@ func TestIdentityCacheFixtureTransportConfinesAndRestoresHook(t *testing.T) {
 		return http.DefaultTransport.RoundTrip(req)
 	})
 	t.Run("only the owned authority and scheme", func(t *testing.T) {
-		installIdentityCacheFixtureTransport(t, allowed)
-		scoped := request.DBusEVTransport(base)
-		req, err := http.NewRequest(http.MethodGet, allowed.URL, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := scoped.RoundTrip(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = response.Body.Close()
-		if response.StatusCode != http.StatusNoContent || allowedHits.Load() != 1 || delegated.Load() != 1 {
-			t.Fatal("owned fixture request did not use its delegated transport")
-		}
-		for _, target := range []string{other.URL, strings.Replace(allowed.URL, "http:", "https:", 1)} {
-			req, err := http.NewRequest(http.MethodGet, target, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if response, err := scoped.RoundTrip(req); err == nil || response != nil {
-				t.Fatal("fixture hook allowed a different destination")
-			}
-		}
-		req, err = http.NewRequest(http.MethodGet, allowed.URL, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.URL.User = url.User("fixture")
-		if response, err := scoped.RoundTrip(req); err == nil || response != nil {
-			t.Fatal("fixture hook accepted URL credentials")
-		}
-		if otherHits.Load() != 0 || delegated.Load() != 1 {
-			t.Fatal("denied fixture destination reached the delegate")
-		}
+		assertIdentityCacheFixtureConfines(t, allowed, other, base, &allowedHits, &otherHits, &delegated)
 	})
 	// The nested cleanup must restore the exact previous factory behavior.
 	_ = request.DBusEVTransport(base)
 	if previousCalls.Load() != 1 {
 		t.Fatal("fixture hook did not restore the preexisting factory")
+	}
+}
+
+func assertIdentityCacheFixtureConfines(
+	t *testing.T,
+	allowed, other *httptest.Server,
+	base http.RoundTripper,
+	allowedHits, otherHits, delegated *atomic.Int32,
+) {
+	t.Helper()
+	installIdentityCacheFixtureTransport(t, allowed)
+	scoped := request.DBusEVTransport(base)
+	req, err := http.NewRequest(http.MethodGet, allowed.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := scoped.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusNoContent || allowedHits.Load() != 1 || delegated.Load() != 1 {
+		t.Fatal("owned fixture request did not use its delegated transport")
+	}
+	for _, target := range []string{other.URL, strings.Replace(allowed.URL, "http:", "https:", 1)} {
+		assertIdentityCacheTargetDenied(t, scoped, target)
+	}
+	assertIdentityCacheUserInfoDenied(t, scoped, allowed.URL)
+	if otherHits.Load() != 0 || delegated.Load() != 1 {
+		t.Fatal("denied fixture destination reached the delegate")
+	}
+}
+
+func assertIdentityCacheTargetDenied(t *testing.T, scoped http.RoundTripper, target string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response, err := scoped.RoundTrip(req); err == nil || response != nil {
+		t.Fatal("fixture hook allowed a different destination")
+	}
+}
+
+func assertIdentityCacheUserInfoDenied(t *testing.T, scoped http.RoundTripper, target string) {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.URL.User = url.User("fixture")
+	if response, err := scoped.RoundTrip(req); err == nil || response != nil {
+		t.Fatal("fixture hook accepted URL credentials")
 	}
 }

@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 ALL_PACKAGES = "./..."
+GO_MODULE_FILE = "go.mod"
 
 
 def fuzz_seconds(value):
@@ -111,7 +112,7 @@ def module_replacements(path):
 
 
 def validate_replacements(root, source):
-    if module_replacements(root / "go.mod") != module_replacements(source / "go.mod"):
+    if module_replacements(root / GO_MODULE_FILE) != module_replacements(source / GO_MODULE_FILE):
         raise SystemExit("Engine replacements differ from the pinned upstream module")
 
 
@@ -146,7 +147,7 @@ def main():
         )
         modfile = Path(temporary) / "engine.mod"
         modfile.write_text(
-            (root / "go.mod").read_text() + f"\nreplace github.com/evcc-io/evcc => {stage}\n"
+            (root / GO_MODULE_FILE).read_text() + f"\nreplace github.com/evcc-io/evcc => {stage}\n"
         )
         shutil.copyfile(root / "go.sum", modfile.with_suffix(".sum"))
         # S8705: only allowlisted options reach Go. The output filename is a

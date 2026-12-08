@@ -42,10 +42,14 @@ class NullDbusService:
     def __init__(self, service_name: str, **_kwargs) -> None:
         self.service_name = service_name
         self.items: dict[str, object] = {}
+        self.descriptions: dict[str, str] = {}
+        self.writeable: dict[str, bool] = {}
         self._onchange: dict[str, callable] = {}
 
     def add_path(self, path, value, description="", writeable=False, onchangecallback=None, **_kw):
         self.items[path] = value
+        self.descriptions[path] = description
+        self.writeable[path] = writeable
         if onchangecallback:
             self._onchange[path] = onchangecallback
 
@@ -165,8 +169,8 @@ class EVEvices:
         self.ev.add_path("/Position", 0)  # 0 = AC Output (grid/inverter -> car)
         self.ev.add_path("/PositionIsAdjustable", 0)
         self.ev.add_path("/IsGenericEnergyMeter", 0)
-        self.ev.add_path("/Mode", 0)  # 0=Manual, 1=Auto, 2=Scheduled
-        self.ev.add_path("/StartStop", 0)  # 0=Disabled, 1=Enabled
+        self.ev.add_path("/Mode", 0)  # Mode: manual (0), auto (1), scheduled (2)
+        self.ev.add_path("/StartStop", 0)  # StartStop: disabled (0), enabled (1)
         self.ev.add_path(PATH_AC_POWER, 0, "i")  # W (INT32 — evcharger wiki)
         self.ev.add_path("/Ac/Energy/Forward", 0)  # kWh
         self.ev.add_path(PATH_AC_L1_POWER, 0, "i")

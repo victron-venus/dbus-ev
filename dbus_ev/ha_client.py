@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import time
+from dataclasses import dataclass
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,24 @@ TEMPLATE_BODY = """{{ {
   "odometer_unit": state_attr('@ODOMETER@', 'unit_of_measurement') if '@ODOMETER@' != '' else none,
   "range_to_go_unit": state_attr('@RANGE_TO_GO@', 'unit_of_measurement') if '@RANGE_TO_GO@' != '' else none
 } | to_json }}"""
+
+
+@dataclass(frozen=True)
+class HaEntities:
+    """Home Assistant entity IDs fetched through one template request."""
+
+    soc: str = ""
+    target_soc: str = ""
+    vin: str = ""
+    battery_capacity: str = ""
+    charging_state: str = ""
+    odometer: str = ""
+    range_to_go: str = ""
+    latitude: str = ""
+    longitude: str = ""
+    at_site: str = ""
+    current: str = ""
+    power: str = ""
 
 
 class HomeAssistantError(Exception):
@@ -222,19 +241,8 @@ class HaClient:
         self,
         base_url: str,
         token: str,
+        entities: HaEntities,
         *,
-        soc_entity: str,
-        target_soc_entity: str,
-        vin_entity: str,
-        battery_capacity_entity: str,
-        charging_state_entity: str,
-        odometer_entity: str,
-        range_to_go_entity: str,
-        latitude_entity: str,
-        longitude_entity: str,
-        at_site_entity: str,
-        current_entity: str,
-        power_entity: str,
         timeout: float = 3.0,
         breaker: CircuitBreaker | None = None,
     ) -> None:
@@ -246,18 +254,7 @@ class HaClient:
 
         self.base_url = base_url.rstrip("/")
         self.token = token
-        self.soc_entity = soc_entity
-        self.target_soc_entity = target_soc_entity
-        self.vin_entity = vin_entity
-        self.battery_capacity_entity = battery_capacity_entity
-        self.charging_state_entity = charging_state_entity
-        self.odometer_entity = odometer_entity
-        self.range_to_go_entity = range_to_go_entity
-        self.latitude_entity = latitude_entity
-        self.longitude_entity = longitude_entity
-        self.at_site_entity = at_site_entity
-        self.current_entity = current_entity
-        self.power_entity = power_entity
+        self.entities = entities
         self.timeout = timeout
         self.breaker = breaker or CircuitBreaker()
         # Last-known-good snapshot, served while HA is unreachable.
@@ -276,18 +273,18 @@ class HaClient:
             "power": None,
         }
         self._template = build_template(
-            soc_entity=soc_entity,
-            target_soc_entity=target_soc_entity,
-            vin_entity=vin_entity,
-            battery_capacity_entity=battery_capacity_entity,
-            charging_state_entity=charging_state_entity,
-            odometer_entity=odometer_entity,
-            range_to_go_entity=range_to_go_entity,
-            latitude_entity=latitude_entity,
-            longitude_entity=longitude_entity,
-            at_site_entity=at_site_entity,
-            current_entity=current_entity,
-            power_entity=power_entity,
+            soc_entity=entities.soc,
+            target_soc_entity=entities.target_soc,
+            vin_entity=entities.vin,
+            battery_capacity_entity=entities.battery_capacity,
+            charging_state_entity=entities.charging_state,
+            odometer_entity=entities.odometer,
+            range_to_go_entity=entities.range_to_go,
+            latitude_entity=entities.latitude,
+            longitude_entity=entities.longitude,
+            at_site_entity=entities.at_site,
+            current_entity=entities.current,
+            power_entity=entities.power,
         )
         self._configured = bool(base_url and token)
         self._session = requests.Session()
@@ -392,21 +389,21 @@ class HaClient:
             # W. Odometer/range-to-go may be miles; wiki expects km.
             power = self._normalize_unit(
                 power,
-                self.power_entity,
+                self.entities.power,
                 {"kw": 1000.0},
                 {"kw", "w", "watt"},
                 data.get("power_unit"),
             )
             odometer = self._normalize_unit(
                 odometer,
-                self.odometer_entity,
+                self.entities.odometer,
                 {"mi": 1.609344, "mile": 1.609344, "miles": 1.609344},
                 {"mi", "mile", "miles", "km", "kilometer", "kilometre", "kilo"},
                 data.get("odometer_unit"),
             )
             range_to_go = self._normalize_unit(
                 range_to_go,
-                self.range_to_go_entity,
+                self.entities.range_to_go,
                 {"mi": 1.609344, "mile": 1.609344, "miles": 1.609344},
                 {"mi", "mile", "miles", "km", "kilometer", "kilometre", "kilo"},
                 data.get("range_to_go_unit"),

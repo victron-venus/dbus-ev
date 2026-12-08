@@ -3,6 +3,9 @@
 Run: pytest tests/test_ha_client.py -v --cov=dbus_ev
 """
 
+# Tests inspect breaker counters and the rendered template directly.
+# pylint: disable=protected-access
+
 import json
 from unittest.mock import MagicMock, patch
 
@@ -15,6 +18,7 @@ from dbus_ev import ha_client as ha_client_mod
 from dbus_ev.ha_client import (
     CircuitBreaker,
     HaClient,
+    HaEntities,
     _is_ha_entity,
     build_template,
     map_charging_state,
@@ -36,25 +40,30 @@ class FakeClock:
 
 
 def make_client(**kw):
+    entity_fields = (
+        "soc",
+        "target_soc",
+        "vin",
+        "battery_capacity",
+        "charging_state",
+        "odometer",
+        "range_to_go",
+        "latitude",
+        "longitude",
+        "at_site",
+        "current",
+        "power",
+    )
+    entities = HaEntities(
+        **{field: kw.pop(f"{field}_entity", f"sensor.{field}") for field in entity_fields}
+    )
     defaults = {
         "base_url": "http://ha:8123",
         "token": "tok",
-        "soc_entity": "sensor.soc",
-        "target_soc_entity": "sensor.target_soc",
-        "vin_entity": "sensor.vin",
-        "battery_capacity_entity": "sensor.battery_capacity",
-        "charging_state_entity": "sensor.charging_state",
-        "odometer_entity": "sensor.odometer",
-        "range_to_go_entity": "sensor.range_to_go",
-        "latitude_entity": "sensor.latitude",
-        "longitude_entity": "sensor.longitude",
-        "at_site_entity": "sensor.at_site",
-        "current_entity": "sensor.current",
-        "power_entity": "sensor.power",
         "timeout": 3.0,
     }
     defaults.update(kw)
-    return HaClient(**defaults)
+    return HaClient(entities=entities, **defaults)
 
 
 def template_response(
@@ -329,18 +338,7 @@ def test_unconfigured_client_shortcircuits(post):
     c = HaClient(
         base_url="",
         token="",
-        soc_entity="sensor.soc",
-        target_soc_entity="",
-        vin_entity="",
-        battery_capacity_entity="",
-        charging_state_entity="",
-        odometer_entity="",
-        range_to_go_entity="",
-        latitude_entity="",
-        longitude_entity="",
-        at_site_entity="",
-        current_entity="",
-        power_entity="",
+        entities=HaEntities(soc="sensor.soc"),
     )
     r = c.poll()
     assert r["ok"] is False

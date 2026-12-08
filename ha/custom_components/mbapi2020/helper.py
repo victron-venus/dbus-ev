@@ -30,13 +30,13 @@ class LogHelper:
     """Helper functions for MBAPI2020 logging."""
 
     @staticmethod
-    def Mask_VIN(vin: str) -> str:
+    def Mask_VIN(vin: str) -> str:  # NOSONAR S100: pinned upstream name
         if len(vin) > 12:
             return vin[:5] + "X" * (12 - 5 + 1) + vin[13:]
         return "X" * len(vin)
 
     @staticmethod
-    def Mask_email(email: str) -> str:
+    def Mask_email(email: str) -> str:  # NOSONAR S100: pinned upstream name
         if len(email) > 7:
             return email[:2] + "X" * (6 - 2 + 1) + email[7:]
         return "x" * len(email)
@@ -46,7 +46,7 @@ class UrlHelper:
     """Helper functions for MBAPI2020 url handling."""
 
     @staticmethod
-    def Rest_url(region: str) -> str:
+    def Rest_url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_APAC:
                 return REST_API_BASE_PA
@@ -58,7 +58,7 @@ class UrlHelper:
                 return REST_API_BASE
 
     @staticmethod
-    def Websocket_url(region: str) -> str:
+    def Websocket_url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_APAC:
                 return WEBSOCKET_API_BASE_NA
@@ -70,7 +70,7 @@ class UrlHelper:
                 return WEBSOCKET_API_BASE
 
     @staticmethod
-    def Widget_url(region: str) -> str:
+    def Widget_url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         env: str = "emea"
 
         match region:
@@ -84,7 +84,9 @@ class UrlHelper:
         return f"https://widget.{env}-prod.mobilesdk.mercedes-benz.com"
 
     @staticmethod
-    def Device_code_confirm_url(region: str, device_code: str) -> str:
+    def Device_code_confirm_url(  # NOSONAR S100: pinned upstream name
+        region: str, device_code: str
+    ) -> str:
         """Return a formatted url to confirm a device code auth."""
         base64_code = base64.b64encode(device_code).decode("ascii")
         env = "emea"
@@ -99,7 +101,7 @@ class UrlHelper:
         return f"https://link.{env}-prod.mobilesdk.mercedes-benz.com/device-login?userCode={base64_code}&deviceType=watch"
 
     @staticmethod
-    def RCP_url(region: str) -> str:
+    def RCP_url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_CHINA:
                 return RCP_BASE_URI_CN
@@ -107,7 +109,7 @@ class UrlHelper:
                 return RCP_BASE_URI
 
     @staticmethod
-    def PSAG_url(region: str) -> str:
+    def PSAG_url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_CHINA:
                 return PSAG_BASE_URI_CN
@@ -115,7 +117,7 @@ class UrlHelper:
                 return PSAG_BASE_URI
 
     @staticmethod
-    def Login_Base_Url(region: str) -> str:
+    def Login_Base_Url(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_CHINA:
                 return LOGIN_BASE_URI_CN
@@ -123,7 +125,7 @@ class UrlHelper:
                 return LOGIN_BASE_URI
 
     @staticmethod
-    def Login_App_Id(region: str) -> str:
+    def Login_App_Id(region: str) -> str:  # NOSONAR S100: pinned upstream name
         match region:
             case current if current == REGION_CHINA:
                 return LOGIN_APP_ID_CN
