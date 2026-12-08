@@ -76,7 +76,9 @@ def _create_sensor_if_eligible(
     return None
 
 
-async def create_missing_sensors_for_car(car, coordinator, async_add_entities):
+async def create_missing_sensors_for_car(  # NOSONAR S7503: required HA callback
+    car, coordinator, async_add_entities
+):
     """Create missing sensors for a specific car."""
 
     missing_sensors = []
@@ -103,7 +105,7 @@ async def create_missing_sensors_for_car(car, coordinator, async_add_entities):
     return 0
 
 
-async def async_setup_entry(
+async def async_setup_entry(  # NOSONAR S7503: required HA callback
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,

@@ -74,6 +74,17 @@ The HA backend remains selectable as `DATA_SOURCE = "ha"`. Existing standalone
 charger HA/MQTT installations may keep using `dbus-evcharger` until migrated;
 enabling the integrated charger requires the Mercedes backend.
 
+## OCPP endpoint (read-only)
+
+`OCPP_ENDPOINT` records where the charge point's OCPP 1.6 CSMS traffic goes,
+for example an OCPP proxy that fans one charger out to the vendor CSMS and to
+Home Assistant, and publishes it as the read-only `/OcppEndpoint` path on the
+charger service. `ws://` and `wss://` URLs with a host and an optional path are
+accepted; other schemes, embedded credentials, query strings, fragments and
+ports outside 1–65535 are rejected with a warning in the service log and the
+path stays unpublished. The bridge never connects to the endpoint and gains no
+command path. See [docs/ocpp-endpoint.md](docs/ocpp-endpoint.md).
+
 ## Command ownership and telemetry limits
 
 This bridge owns the vehicle and optional charger **telemetry projections**.

@@ -1331,6 +1331,27 @@ class EvidenceOutputTest(unittest.TestCase):
                 ]
             )
 
+    def test_plan_and_policy_must_stay_inside_checkout(self):
+        outside_plan = self.parent / "outside-plan.json"
+        outside_plan.write_text(json.dumps(self.plan))
+        outside_policy = self.parent / "outside-policy.json"
+        outside_policy.write_text(json.dumps(self.config))
+        for argument, arguments in (
+            ("--plan", ["--plan", str(outside_plan)]),
+            (
+                "--policy",
+                ["--plan", ".release-plan.json", "--policy", str(outside_policy)],
+            ),
+        ):
+            with self.subTest(argument=argument):
+                stderr = io.StringIO()
+                with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+                    code = version.main(
+                        ["sync", "--root", str(self.root), *arguments]
+                    )
+                self.assertEqual(code, 1)
+                self.assertIn("inside the checkout", stderr.getvalue())
+
     def test_hardlinked_output_preserves_outside_bytes_and_plan_hashes(self):
         output = self.root / "custom-evidence.json"
         os.link(self.outside, output)

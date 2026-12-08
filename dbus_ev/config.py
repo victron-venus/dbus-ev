@@ -7,6 +7,7 @@ Falls back to safe defaults when it is missing.
 import json
 import logging
 import os
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,52 @@ def _read_version() -> str:
             return f.read().strip()
     except OSError:
         return "0.0.0"
+
+
+OCPP_ENDPOINT_SCHEMES = ("ws", "wss")
+OCPP_ENDPOINT_MAX_LENGTH = 256
+
+
+def _ocpp_endpoint_problem(text: str) -> str | None:
+    """Return why *text* is not a usable endpoint, or None when it is."""
+    if len(text) > OCPP_ENDPOINT_MAX_LENGTH:
+        return f"longer than {OCPP_ENDPOINT_MAX_LENGTH} characters"
+    try:
+        parts = urlsplit(text)
+        port = parts.port  # raises ValueError for a non-numeric/out-of-range port
+    except ValueError:
+        return "not a parseable URL"
+    problems = (
+        (parts.scheme not in OCPP_ENDPOINT_SCHEMES, f"use ws:// or wss://, not {parts.scheme!r}"),
+        (not parts.hostname, "no host"),
+        (bool(parts.username or parts.password), "credentials do not belong in the URL"),
+        (bool(parts.query or parts.fragment), "drop the query string and fragment"),
+        (port is not None and not 1 <= port <= 65535, "port out of range"),
+    )
+    for failed, reason in problems:
+        if failed:
+            return reason
+    return None
+
+
+def normalize_ocpp_endpoint(value: object) -> str:
+    """Return a usable OCPP WebSocket endpoint, or "" when unset or rejected.
+
+    The bridge only *reports* where an OCPP 1.6 charge point should send its
+    CSMS traffic; it never connects there and it owns no command path. Accept
+    ``ws://`` and ``wss://`` URLs with a host and an optional path. Userinfo,
+    query strings and fragments are rejected rather than stripped, so an
+    account or token cannot be smuggled into a value that is published on
+    D-Bus and shown in the GUI.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    problem = _ocpp_endpoint_problem(text)
+    if problem is not None:
+        logger.warning("OCPP_ENDPOINT ignored: %s", problem)
+        return ""
+    return text
 
 
 # --- Home Assistant -----------------------------------------------------------
@@ -107,6 +154,9 @@ HOME_LONGITUDE = _get("HOME_LONGITUDE", None)
 HOME_RADIUS_METERS = float(_get("HOME_RADIUS_METERS", 150.0))
 
 CHARGER_ENABLED: bool = bool(_get("CHARGER_ENABLED", False))
+# Read-only OCPP 1.6 CSMS endpoint reported on the charger service, e.g.
+# "ws://192.0.2.10:9000/AUTEL-MAXI". Empty keeps the path unpublished.
+OCPP_ENDPOINT: str = normalize_ocpp_endpoint(_get("OCPP_ENDPOINT", ""))
 CHARGER_BUS_SUFFIX: str = str(_get("CHARGER_BUS_SUFFIX", "charger"))
 CHARGER_NAME: str = str(_get("CHARGER_NAME", "EV Charger"))
 CHARGER_PHASES: int = int(_get("CHARGER_PHASES", 1))

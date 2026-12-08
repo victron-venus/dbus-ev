@@ -2,6 +2,10 @@
 
 ## [0.2.15] - Unreleased
 
+### Added
+
+- Report an operator-configured OCPP 1.6 endpoint as the read-only `/OcppEndpoint` path on the charger service. Accept only `ws://` and `wss://` URLs with a host and optional path; credentials, query strings, fragments, other schemes and out-of-range ports are rejected with a warning and leave the path unpublished. The bridge never connects to the endpoint and gains no command path. See [docs/ocpp-endpoint.md](docs/ocpp-endpoint.md).
+
 ### Changed
 
 - Follow the VW Group EU Data Act portal move (#186).

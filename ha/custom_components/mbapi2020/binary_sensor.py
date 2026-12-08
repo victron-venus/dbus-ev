@@ -60,7 +60,9 @@ def _create_binary_sensor_if_eligible(key, config, car, coordinator):
     return None
 
 
-async def create_missing_binary_sensors_for_car(car, coordinator, async_add_entities):
+async def create_missing_binary_sensors_for_car(  # NOSONAR S7503: required HA callback
+    car, coordinator, async_add_entities
+):
     """Create missing binary sensors for a specific car."""
 
     missing_sensors = []
@@ -77,7 +79,7 @@ async def create_missing_binary_sensors_for_car(car, coordinator, async_add_enti
     return 0
 
 
-async def async_setup_entry(
+async def async_setup_entry(  # NOSONAR S7503: required HA callback
     hass: HomeAssistant,
     config_entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,

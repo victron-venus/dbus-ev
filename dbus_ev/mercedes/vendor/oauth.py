@@ -141,7 +141,7 @@ class Oauth:
         except (MBAuth2FAError, MBLegalTermsError, aiohttp.ClientResponseError):
             raise
         except Exception as e:
-            _LOGGER.error("OAuth2 login failed (%s)", type(e).__name__)
+            _LOGGER.exception("OAuth2 login failed (%s)", type(e).__name__)
             raise MBAuthError("Login failed; verify the account in the Mercedes app") from None
 
     def _get_mobile_safari_headers(
@@ -369,7 +369,7 @@ class Oauth:
         headers = self._get_header()
         return await self._async_request("post", url, data=data, headers=headers)
 
-    async def async_refresh_access_token(self, refresh_token: str, is_retry: bool = False):
+    async def async_refresh_access_token(self, refresh_token: str, _is_retry: bool = False):
         """Refresh the access token."""
         _LOGGER.info("Start async_refresh_access_token() with refresh_token")
         _LOGGER.debug("Auth token refresh preflight request 1")
@@ -413,7 +413,7 @@ class Oauth:
                         _LOGGER.warning("Refresh token is missing - reauth required")
                         return None
                     token_info = await self.async_refresh_access_token(
-                        token_info["refresh_token"], is_retry=False
+                        token_info["refresh_token"], _is_retry=False
                     )
         self.token = token_info
         return token_info

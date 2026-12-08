@@ -6,6 +6,7 @@ Pump has no auto rules; it is driven by manual /Mode writes only.
 """
 
 import logging
+import math
 import time
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,7 @@ class ValveController:
         min_switch_interval: float,
         clock=time.monotonic,
     ) -> None:
-        if not stop_value > start_value:
+        if stop_value <= start_value or math.isnan(stop_value) or math.isnan(start_value):
             raise ValueError("VALVE_STOP_VALUE must be greater than VALVE_START_VALUE")
         self.start_value = start_value
         self.stop_value = stop_value

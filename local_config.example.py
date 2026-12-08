@@ -28,6 +28,11 @@ CHARGER_ENABLED = False
 CHARGER_BUS_SUFFIX = "charger"
 CHARGER_NAME = "EV Charger"
 CHARGER_PHASES = 1
+# Read-only OCPP 1.6 endpoint reported as /OcppEndpoint on the charger service,
+# e.g. "ws://192.0.2.10:9000/AUTEL-MAXI" or "wss://csms.example.test/cp".
+# This is documentation for the charger's own CSMS target; the bridge never
+# connects there and owns no command path. No credentials, query or fragment.
+OCPP_ENDPOINT = ""
 # Optional local Cerbo acload meter. No round trip through Home Assistant.
 CERBO_METER_INSTANCE = None
 CERBO_METER_TTL = 15.0

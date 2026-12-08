@@ -36,7 +36,7 @@ jobs:
       - name: Check local_config.example.py has no real values
         run: |
           if grep -E '(token|password|secret|key)\s*=\s*["\x27][^"\x27]{8,}' local_config.example.py | grep -v 'your_'; then
-            echo "ERROR: local_config.example.py may contain real values"
+            echo "ERROR: local_config.example.py may contain real values" >&2
             exit 1
           fi
           echo "OK: local_config.example.py looks like a template"

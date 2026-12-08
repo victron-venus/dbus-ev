@@ -29,6 +29,12 @@ import version_receipt
 
 # Explicit paths and evidence describe the shared build fixture.
 # pylint: disable-next=too-many-instance-attributes
+def create_receipt(fixture):
+    return version_receipt.create_receipt(
+        fixture.plan_path, fixture.inputs_path, fixture.assets, fixture.output
+    )
+
+
 class BuildInputsFixture(unittest.TestCase):
     def setUp(self):
         # This synthetic fixture intentionally has no detached OCI contract.
@@ -86,11 +92,6 @@ class BuildInputsFixture(unittest.TestCase):
 
     def write_evidence(self):
         self.inputs_path.write_text(json.dumps(self.evidence), encoding="utf-8")
-
-    def create(self):
-        return version_receipt.create_receipt(
-            self.plan_path, self.inputs_path, self.assets, self.output
-        )
 
 
 class DetachedProvenanceTests(BuildInputsFixture):
@@ -278,7 +279,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
         self.assertFalse(evidence.exists())
 
     def test_valid_pair_has_a_publisher_accepted_receipt(self):
-        receipt = self.create()
+        receipt = create_receipt(self)
         verified = version_receipt.verify_receipts(
             self.assets,
             self.plan,
@@ -292,7 +293,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
         self.assertEqual(release_provenance.REQUIRED_PAIRS, (self.pair,))
 
     def test_modified_sidecar_bytes_fail_before_publication(self):
-        self.create()
+        create_receipt(self)
         authenticated = self.inventory()
         original = self.sidecar.read_bytes()
         self.sidecar.write_bytes(original + b" ")
@@ -318,7 +319,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
         data["blobs"][digest] = changed
         self.sidecar.write_bytes(oci.canonical(data))
         self.assert_staging_rejected("Noncanonical or oversized provenance blob")
-        self.create()
+        create_receipt(self)
         self.assert_publication_rejected("Noncanonical or oversized provenance blob")
 
     def test_unreferenced_metadata_fails_before_receipt_or_publication(self):
@@ -327,7 +328,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
         data["blobs"][version_receipt.sha256(raw)] = base64.b64encode(raw).decode()
         self.sidecar.write_bytes(oci.canonical(data))
         self.assert_staging_rejected("Unreferenced provenance metadata blob")
-        self.create()
+        create_receipt(self)
         self.assert_publication_rejected("Unreferenced provenance metadata blob")
 
     def test_changed_index_sha256_fails_before_receipt_or_publication(self):
@@ -335,7 +336,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
         data["image"]["index_sha256"] = "0" * 64
         self.sidecar.write_bytes(oci.canonical(data))
         self.assert_staging_rejected("Detached provenance image binding mismatch")
-        self.create()
+        create_receipt(self)
         self.assert_publication_rejected("Detached provenance image binding mismatch")
 
     def test_staged_half_pair_fails_before_receipt_or_publication(self):
@@ -345,7 +346,7 @@ class DetachedProvenanceTests(BuildInputsFixture):
                 missing.unlink()
                 try:
                     self.assert_staging_rejected("partial provenance pair")
-                    self.create()
+                    create_receipt(self)
                     self.assert_publication_rejected(
                         "Authenticated inventory lacks provenance pair"
                     )
