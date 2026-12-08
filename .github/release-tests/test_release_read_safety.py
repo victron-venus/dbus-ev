@@ -48,7 +48,7 @@ class WholeReadRecoveryTests(unittest.TestCase):
 
             def assert_released(*_args):
                 gc.collect()
-                self.assertTrue(previous[0]() is None, "failed stdout is still retained")
+                self.assertIsNone(previous[0](), "failed stdout is still retained")
 
             def capture(*_args, **_kwargs):
                 if previous:
@@ -434,7 +434,7 @@ class CurrentAttemptFreshnessTests(unittest.TestCase):
             "2026-11-03T02:00:00+٠٠:00",
         ]:
             with self.subTest(value=value), self.assertRaises(rc.ReleaseError):
-                rc._execution_timestamp(value, "test timestamp")
+                rc._execution_timestamp(value, "test timestamp")  # pylint: disable=protected-access
 
     def test_reversed_intervals_and_missing_steps_are_rejected(self):
         for changes in [
