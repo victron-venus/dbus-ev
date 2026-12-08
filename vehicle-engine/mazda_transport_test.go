@@ -17,6 +17,18 @@ import (
 // Inspect the actual patched dependency selected by build.py, without creating an
 // account, reading credentials, or invoking a provider constructor.
 func TestMazdaAuthUsesGateWithoutBodyLogging(t *testing.T) {
+	source := mazdaIdentitySource(t)
+	clients := 0
+	ast.Inspect(source, func(node ast.Node) bool {
+		return inspectMazdaAuthAssignment(t, node, &clients)
+	})
+	if clients != 1 {
+		t.Fatalf("expected one Mazda authentication client, found %d", clients)
+	}
+}
+
+func mazdaIdentitySource(t *testing.T) *ast.File {
+	t.Helper()
 	function := runtime.FuncForPC(reflect.ValueOf(request.NewClient).Pointer())
 	requestFile, _ := function.FileLine(function.Entry())
 	upstream := filepath.Dir(filepath.Dir(filepath.Dir(requestFile)))
@@ -24,49 +36,58 @@ func TestMazdaAuthUsesGateWithoutBodyLogging(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read effective patched Mazda source: %v", err)
 	}
-	clients := 0
-	ast.Inspect(source, func(node ast.Node) bool {
-		assignment, ok := node.(*ast.AssignStmt)
-		if !ok || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 {
-			return true
-		}
-		name, ok := assignment.Lhs[0].(*ast.Ident)
-		if !ok || name.Name != "authHTTP" {
-			return true
-		}
-		clients++
-		address, ok := assignment.Rhs[0].(*ast.UnaryExpr)
-		if !ok || address.Op != token.AND {
-			t.Fatal("Mazda authentication client construction changed")
-		}
-		client, ok := address.X.(*ast.CompositeLit)
+	return source
+}
+
+func inspectMazdaAuthAssignment(t *testing.T, node ast.Node, clients *int) bool {
+	t.Helper()
+	assignment, ok := node.(*ast.AssignStmt)
+	if !ok || len(assignment.Lhs) != 1 || len(assignment.Rhs) != 1 {
+		return true
+	}
+	name, ok := assignment.Lhs[0].(*ast.Ident)
+	if !ok || name.Name != "authHTTP" {
+		return true
+	}
+	(*clients)++
+	assertMazdaAuthClient(t, assignment.Rhs[0])
+	return false
+}
+
+func assertMazdaAuthClient(t *testing.T, expression ast.Expr) {
+	t.Helper()
+	address, ok := expression.(*ast.UnaryExpr)
+	if !ok || address.Op != token.AND {
+		t.Fatal("Mazda authentication client construction changed")
+	}
+	client, ok := address.X.(*ast.CompositeLit)
+	if !ok {
+		t.Fatal("Mazda authentication client is not a literal")
+	}
+	for _, element := range client.Elts {
+		field, ok := element.(*ast.KeyValueExpr)
 		if !ok {
-			t.Fatal("Mazda authentication client is not a literal")
+			continue
 		}
-		for _, element := range client.Elts {
-			field, ok := element.(*ast.KeyValueExpr)
-			if !ok {
-				continue
-			}
-			key, ok := field.Key.(*ast.Ident)
-			if !ok || key.Name != "Transport" {
-				continue
-			}
-			call, ok := field.Value.(*ast.CallExpr)
-			if !ok || len(call.Args) != 1 || !packageFunction(call.Fun, "request", "DBusEVTransport") {
-				t.Fatal("Mazda authentication must use the shared gate directly, without NewTripper body logging")
-			}
-			base, ok := call.Args[0].(*ast.CallExpr)
-			if !ok || len(base.Args) != 0 || !packageFunction(base.Fun, "transport", "Default") {
-				t.Fatal("Mazda authentication must preserve the reviewed TLS transport")
-			}
-			return false
+		key, ok := field.Key.(*ast.Ident)
+		if !ok || key.Name != "Transport" {
+			continue
 		}
-		t.Fatal("Mazda authentication has no explicitly gated transport")
-		return false
-	})
-	if clients != 1 {
-		t.Fatalf("expected one Mazda authentication client, found %d", clients)
+		assertMazdaTransport(t, field.Value)
+		return
+	}
+	t.Fatal("Mazda authentication has no explicitly gated transport")
+}
+
+func assertMazdaTransport(t *testing.T, expression ast.Expr) {
+	t.Helper()
+	call, ok := expression.(*ast.CallExpr)
+	if !ok || len(call.Args) != 1 || !packageFunction(call.Fun, "request", "DBusEVTransport") {
+		t.Fatal("Mazda authentication must use the shared gate directly, without NewTripper body logging")
+	}
+	base, ok := call.Args[0].(*ast.CallExpr)
+	if !ok || len(base.Args) != 0 || !packageFunction(base.Fun, "transport", "Default") {
+		t.Fatal("Mazda authentication must preserve the reviewed TLS transport")
 	}
 }
 
