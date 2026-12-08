@@ -14,7 +14,7 @@ expected to be a LAN address of the proxy, for example
 
 ```python
 OCPP_SNAPSHOT_URL = "http://10.0.0.58:30901/snapshot"
-OCPP_SNAPSHOT_TTL = 15.0      # s; older snapshots are cleared, not shown
+OCPP_SNAPSHOT_TTL = 15.0  # s; older snapshots are cleared, not shown
 OCPP_SNAPSHOT_INTERVAL = 5.0  # s; one request at a time
 ```
 
