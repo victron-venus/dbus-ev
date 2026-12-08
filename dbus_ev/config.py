@@ -93,6 +93,54 @@ def normalize_ocpp_endpoint(value: object) -> str:
     return text
 
 
+OCPP_SNAPSHOT_SCHEMES = ("http", "https")
+
+
+def _snapshot_url_problem(text: str) -> str | None:
+    """Return why *text* is not a usable snapshot URL, or None when it is."""
+    if len(text) > OCPP_ENDPOINT_MAX_LENGTH:
+        return f"longer than {OCPP_ENDPOINT_MAX_LENGTH} characters"
+    try:
+        parts = urlsplit(text)
+        port = parts.port  # raises ValueError for a non-numeric/out-of-range port
+    except ValueError:
+        return "not a parseable URL"
+    problems = (
+        (
+            parts.scheme not in OCPP_SNAPSHOT_SCHEMES,
+            f"use http:// or https://, not {parts.scheme!r}",
+        ),
+        (not parts.hostname, "no host"),
+        (bool(parts.username or parts.password), "credentials do not belong in the URL"),
+        (bool(parts.query or parts.fragment), "drop the query string and fragment"),
+        (port is not None and not 1 <= port <= 65535, "port out of range"),
+    )
+    for failed, reason in problems:
+        if failed:
+            return reason
+    return None
+
+
+def normalize_ocpp_snapshot_url(value: object) -> str:
+    """Return a usable OCPP snapshot URL, or "" when unset or rejected.
+
+    The bridge *reads* this URL: the OCPP proxy next to the charge point serves
+    the last charger measurements as JSON, so the GX device keeps the charger
+    visible when the internet or Home Assistant is down. Only ``http://`` and
+    ``https://`` are accepted, and userinfo, query strings and fragments are
+    rejected rather than stripped so a token cannot be smuggled into a URL
+    that ends up in the service log.
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    problem = _snapshot_url_problem(text)
+    if problem is not None:
+        logger.warning("OCPP_SNAPSHOT_URL ignored: %s", problem)
+        return ""
+    return text
+
+
 # --- Home Assistant -----------------------------------------------------------
 HA_URL: str = str(_get("HA_URL", "")).rstrip("/")
 HA_TOKEN: str = str(_get("HA_TOKEN", ""))
@@ -157,6 +205,12 @@ CHARGER_ENABLED: bool = bool(_get("CHARGER_ENABLED", False))
 # Read-only OCPP 1.6 CSMS endpoint reported on the charger service, e.g.
 # "ws://192.0.2.10:9000/AUTEL-MAXI". Empty keeps the path unpublished.
 OCPP_ENDPOINT: str = normalize_ocpp_endpoint(_get("OCPP_ENDPOINT", ""))
+# Optional LAN read of the OCPP proxy's charger snapshot, e.g.
+# "http://10.0.0.58:30901/snapshot". Empty keeps the reader off.
+OCPP_SNAPSHOT_URL: str = normalize_ocpp_snapshot_url(_get("OCPP_SNAPSHOT_URL", ""))
+# A snapshot older than this is cleared instead of shown as a live reading.
+OCPP_SNAPSHOT_TTL: float = float(_get("OCPP_SNAPSHOT_TTL", 15.0))
+OCPP_SNAPSHOT_INTERVAL: float = float(_get("OCPP_SNAPSHOT_INTERVAL", 5.0))
 CHARGER_BUS_SUFFIX: str = str(_get("CHARGER_BUS_SUFFIX", "charger"))
 CHARGER_NAME: str = str(_get("CHARGER_NAME", "EV Charger"))
 CHARGER_PHASES: int = int(_get("CHARGER_PHASES", 1))

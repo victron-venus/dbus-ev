@@ -45,7 +45,14 @@ class App:
     """HA <-> D-Bus bridge controller."""
 
     def __init__(
-        self, client, services: EVEvices, *, charger=None, mqtt=None, snapshot_reader=None
+        self,
+        client,
+        services: EVEvices,
+        *,
+        charger=None,
+        mqtt=None,
+        ocpp=None,
+        snapshot_reader=None,
     ) -> None:
         self.client = client
         # An explicitly nonblocking cache reader can run on the GLib thread.
@@ -57,6 +64,8 @@ class App:
         self.worker: PollWorker | None = None
         self.charger = charger
         self.mqtt = mqtt
+        # LAN reader for the OCPP proxy; owns the charger measurements when set.
+        self.ocpp = ocpp
         self.latest_snapshot = {"ok": False}
         self.stale_timeout = (
             config.MERCEDES_STALE_TIMEOUT
@@ -75,6 +84,8 @@ class App:
             self.client.close()
         if self.mqtt:
             self.mqtt.close()
+        if self.ocpp:
+            self.ocpp.close()
 
     # --- main cycle ----------------------------------------------------------
     def tick(self) -> bool:
@@ -103,7 +114,11 @@ class App:
         )
         if self.mqtt:
             self.mqtt.tick(snapshot)
-        if self.charger:
+        if self.charger and self.ocpp:
+            # One writer per measurement path: the proxy snapshot owns the
+            # charger values, the vehicle snapshot feeds the EV service only.
+            self.charger.update_ocpp(self.ocpp.snapshot())
+        elif self.charger:
             self.charger.update(
                 snapshot,
                 self.mqtt.meter() if self.mqtt else None,
@@ -151,6 +166,15 @@ class App:
 
         _write_heartbeat()
         return True
+
+
+def check_charger_owner(charger_enabled: bool, snapshot_url: str) -> None:
+    """Refuse two writers on the same charger measurement paths."""
+    if charger_enabled and snapshot_url:
+        raise ValueError(
+            "CHARGER_ENABLED and OCPP_SNAPSHOT_URL both publish charger measurements; "
+            "enable only one of them"
+        )
 
 
 def build_app() -> App:
@@ -201,16 +225,29 @@ def build_app() -> App:
             vehicle_id=config.BUS_SUFFIX,
         )
     charger = None
-    if config.CHARGER_ENABLED:
+    check_charger_owner(config.CHARGER_ENABLED, config.OCPP_SNAPSHOT_URL)
+    ocpp = None
+    if config.OCPP_SNAPSHOT_URL:
+        from dbus_ev.ocpp_snapshot import OcppSnapshotClient
+
+        ocpp = OcppSnapshotClient(
+            config.OCPP_SNAPSHOT_URL,
+            ttl=config.OCPP_SNAPSHOT_TTL,
+            interval=config.OCPP_SNAPSHOT_INTERVAL,
+        )
+    if config.CHARGER_ENABLED or ocpp is not None:
         from dbus_ev.charger import Charger
 
+        connection = (
+            "OCPP proxy (LAN)" if ocpp is not None else f"{config.DATA_SOURCE} / local meter"
+        )
         charger = Charger(
             instance=config.EVCHARGER_INSTANCE,
             version=config.SOFTWARE_VERSION,
             bus_suffix=config.CHARGER_BUS_SUFFIX,
             phases=config.CHARGER_PHASES,
             name=config.CHARGER_NAME,
-            connection=f"{config.DATA_SOURCE} / local meter",
+            connection=connection,
             ocpp_endpoint=config.OCPP_ENDPOINT,
         )
     services = EVEvices(
@@ -226,6 +263,7 @@ def build_app() -> App:
         services,
         charger=charger,
         mqtt=mqtt,
+        ocpp=ocpp,
         snapshot_reader=client.cached_snapshot if config.DATA_SOURCE == "mercedes" else None,
     )
 
@@ -259,6 +297,8 @@ def serve(app: App) -> None:
         app.client.start()
     if app.mqtt:
         app.mqtt.start()
+    if app.ocpp:
+        app.ocpp.start()
     if app.snapshot_reader is None:
         app.worker = PollWorker(app.client, GLib.idle_add)
     GLib.timeout_add(app.loop_interval_ms, app.tick)

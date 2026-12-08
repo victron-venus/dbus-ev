@@ -85,6 +85,16 @@ ports outside 1–65535 are rejected with a warning in the service log and the
 path stays unpublished. The bridge never connects to the endpoint and gains no
 command path. See [docs/ocpp-endpoint.md](docs/ocpp-endpoint.md).
 
+## OCPP snapshot (read-only telemetry)
+
+`OCPP_SNAPSHOT_URL` reads charger telemetry straight from that proxy over HTTP
+on the LAN, so the GX device keeps the charger visible when Home Assistant or
+the internet is down. `OCPP_SNAPSHOT_TTL` (15 s) clears values older than the
+last good snapshot instead of showing them as live. The reader never writes to
+the proxy and publishes no command path. It is mutually exclusive with
+`CHARGER_ENABLED`, because both own the same charger measurement paths. See
+[docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
+
 ## Command ownership and telemetry limits
 
 This bridge owns the vehicle and optional charger **telemetry projections**.
