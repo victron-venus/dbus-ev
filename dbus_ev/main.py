@@ -10,7 +10,7 @@ import sys
 import time
 
 from dbus_ev import config
-from dbus_ev.ha_client import HaClient
+from dbus_ev.ha_client import HaClient, HaEntities
 from dbus_ev.service import VEDBUS_AVAILABLE, EVEvices
 from dbus_ev.worker import PollWorker
 
@@ -234,18 +234,20 @@ def _build_ha_client():
     return HaClient(
         base_url=config.HA_URL,
         token=config.HA_TOKEN,
-        soc_entity=config.HA_SOC_ENTITY,
-        target_soc_entity=config.HA_TARGET_SOC_ENTITY,
-        vin_entity=config.HA_VIN_ENTITY,
-        battery_capacity_entity=config.HA_BATTERY_CAPACITY_ENTITY,
-        charging_state_entity=config.HA_CHARGING_STATE_ENTITY,
-        odometer_entity=config.HA_ODOMETER_ENTITY,
-        range_to_go_entity=config.HA_RANGE_TO_GO_ENTITY,
-        latitude_entity=config.HA_LATITUDE_ENTITY,
-        longitude_entity=config.HA_LONGITUDE_ENTITY,
-        at_site_entity=config.HA_AT_SITE_ENTITY,
-        current_entity=config.HA_CURRENT_ENTITY,
-        power_entity=config.HA_POWER_ENTITY,
+        entities=HaEntities(
+            soc=config.HA_SOC_ENTITY,
+            target_soc=config.HA_TARGET_SOC_ENTITY,
+            vin=config.HA_VIN_ENTITY,
+            battery_capacity=config.HA_BATTERY_CAPACITY_ENTITY,
+            charging_state=config.HA_CHARGING_STATE_ENTITY,
+            odometer=config.HA_ODOMETER_ENTITY,
+            range_to_go=config.HA_RANGE_TO_GO_ENTITY,
+            latitude=config.HA_LATITUDE_ENTITY,
+            longitude=config.HA_LONGITUDE_ENTITY,
+            at_site=config.HA_AT_SITE_ENTITY,
+            current=config.HA_CURRENT_ENTITY,
+            power=config.HA_POWER_ENTITY,
+        ),
         timeout=config.HA_TIMEOUT,
     )
 
