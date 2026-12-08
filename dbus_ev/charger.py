@@ -1,6 +1,55 @@
 """Charger projection owned by dbus-ev, without another Mercedes client."""
 
-from .charger_service import EvChargerService
+import math
+
+from .charger_service import (
+    STATUS_CHARGED,
+    STATUS_CHARGING,
+    STATUS_CONNECTED,
+    STATUS_DISCONNECTED,
+    EvChargerService,
+    _round_valid,
+)
+
+# OCPP 1.6 charge-point status -> Venus evcharger /Status enum.
+# "Connected" means a vehicle is plugged in: SuspendedEV (the vehicle paused)
+# and SuspendedEVSE (the charger paused) keep the cable attached.
+# Finishing reports the session complete, which Venus names "charged".
+OCPP_STATUS = {
+    "available": STATUS_CONNECTED,
+    "preparing": STATUS_CONNECTED,
+    "reserved": STATUS_CONNECTED,
+    "suspendedev": STATUS_CONNECTED,
+    "suspendedevse": STATUS_CONNECTED,
+    "charging": STATUS_CHARGING,
+    "finishing": STATUS_CHARGED,
+    "unavailable": STATUS_DISCONNECTED,
+    "faulted": STATUS_DISCONNECTED,
+}
+
+
+def _sample(meter, *names):
+    """Return (value, unit) from the first measurand the proxy published."""
+    for name in names:
+        entry = meter.get(name)
+        if not isinstance(entry, dict):
+            continue
+        try:
+            value = float(entry.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            return value, str(entry.get("unit") or "").strip().lower()
+    return None, ""
+
+
+def _kwh(value, unit):
+    """Convert a register reading to kWh, or None for an unknown unit."""
+    if unit in ("wh", "w\u00b7h", "watthour"):
+        return value / 1000.0
+    if unit in ("kwh", "kw\u00b7h", "kilowatthour"):
+        return value
+    return None
 
 
 def charger_status(raw):
@@ -57,6 +106,7 @@ class Charger:
         )
         self.phases = phases
         self.service.svc["/NrOfPhases"] = phases
+        self._energy_kwh = None
         self.update({"ok": False})
         self.service.register()
 
@@ -84,3 +134,41 @@ class Charger:
                 path = f"/Ac/L{phase}/{field}"
                 svc[path] = meter.get(path) if usable else None
         self.service.update_session(None, None)
+
+    def update_ocpp(self, snapshot):
+        """Publish charger measurements taken from the local OCPP proxy.
+
+        Missing data clears the values: a last-known reading must not look live
+        after the proxy stops answering. A lower lifetime register is treated
+        as an old frame and cannot move the published energy backwards.
+        """
+        snapshot = snapshot or {}
+        usable = bool(snapshot) and snapshot.get("chargePoint") is not False
+        meter = snapshot.get("meter") if isinstance(snapshot.get("meter"), dict) else {}
+        power, _ = _sample(meter, "Power.Active.Import")
+        phases = [_sample(meter, f"Power.Active.Import.Phase.L{n}")[0] for n in (1, 2, 3)]
+        if power is None and any(value is not None for value in phases):
+            power = sum(value for value in phases if value is not None)
+        l1_power = phases[0] if phases[0] is not None else power
+        current, _ = _sample(meter, "Current.Import", "Current.Import.Phase.L1")
+        voltage, _ = _sample(meter, "Voltage", "Voltage.Phase.L1")
+        raw_energy, energy_unit = _sample(meter, "Energy.Active.Import.Register")
+        energy = _kwh(raw_energy, energy_unit) if raw_energy is not None else None
+        if energy is not None:
+            if self._energy_kwh is not None and energy < self._energy_kwh:
+                energy = self._energy_kwh
+            else:
+                self._energy_kwh = energy
+        status = OCPP_STATUS.get(str(snapshot.get("status") or "").strip().lower())
+        if usable and power is not None and power > 50:
+            # A live power reading is stronger evidence than an idle status.
+            status = STATUS_CHARGING
+        self.service.set_connected(usable)
+        svc = self.service.svc
+        svc["/Status"] = status if usable else STATUS_DISCONNECTED
+        svc["/Ac/Power"] = _round_valid(power, 1) if usable else None
+        svc["/Ac/L1/Power"] = _round_valid(l1_power, 1) if usable else None
+        svc["/Current"] = _round_valid(current, 2) if usable else None
+        svc["/Ac/L1/Current"] = _round_valid(current, 2) if usable else None
+        svc["/Ac/L1/Voltage"] = _round_valid(voltage, 1) if usable else None
+        svc["/Ac/Energy/Forward"] = _round_valid(energy, 3) if usable else None
