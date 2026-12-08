@@ -85,10 +85,14 @@ class NullDbusService:
     def __init__(self, service_name: str, **_kwargs) -> None:
         self.service_name = service_name
         self.items: dict[str, object] = {}
+        self.descriptions: dict[str, str] = {}
+        self.writeable: dict[str, bool] = {}
         self._onchange: dict[str, callable] = {}
 
     def add_path(self, path, value, description="", writeable=False, onchangecallback=None, **_kw):
         self.items[path] = value
+        self.descriptions[path] = description
+        self.writeable[path] = writeable
         if onchangecallback:
             self._onchange[path] = onchangecallback
 
