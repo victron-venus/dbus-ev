@@ -1,0 +1,74 @@
+# OCPP snapshot (read-only telemetry)
+
+`OCPP_SNAPSHOT_URL` lets the bridge read charger telemetry **directly from the
+OCPP proxy on the LAN**, without Home Assistant and without the internet. The
+proxy sits next to the charge point and serves the last OCPP 1.6 frames it saw
+as JSON; this bridge polls it and publishes the values on the charger service.
+
+The purpose is local availability: Home Assistant may run off-site, and the
+charger must stay visible on the GX device when that link is down. The URL is
+expected to be a LAN address of the proxy, for example
+`http://10.0.0.58:30901/snapshot`.
+
+## Configuration
+
+```python
+OCPP_SNAPSHOT_URL = "http://10.0.0.58:30901/snapshot"
+OCPP_SNAPSHOT_TTL = 15.0  # s; older snapshots are cleared, not shown
+OCPP_SNAPSHOT_INTERVAL = 5.0  # s; one request at a time
+```
+
+`http://` and `https://` are accepted. Values are rejected with a warning and
+leave the reader off when they carry credentials, a query string, a fragment,
+another scheme, no host or an out-of-range port. The same length limit as
+`OCPP_ENDPOINT` applies.
+
+## What is published
+
+| Snapshot field | D-Bus path |
+|---|---|
+| `meter["Power.Active.Import"]` | `/Ac/Power` (W) |
+| `meter["Power.Active.Import.Phase.L1"]` (else the total) | `/Ac/L1/Power` |
+| `meter["Current.Import"]` or `.Phase.L1` | `/Current`, `/Ac/L1/Current` |
+| `meter["Voltage"]` or `.Phase.L1` | `/Ac/L1/Voltage` |
+| `meter["Energy.Active.Import.Register"]` | `/Ac/Energy/Forward` (kWh) |
+| `status` | `/Status` (Venus enum) |
+| `chargePoint` | `/Connected` |
+
+Energy is converted from Wh when the snapshot says Wh and is accepted already
+in kWh; any other unit leaves the path unknown. A lower lifetime register is
+treated as an old frame and cannot move the value backwards.
+
+Missing measurands stay unknown. The bridge never invents a zero, and a
+snapshot older than `OCPP_SNAPSHOT_TTL` clears every value it published, so a
+last-known reading never looks live.
+
+Status mapping: `Available`, `Preparing`, `Reserved`, `SuspendedEV` and
+`SuspendedEVSE` mean a connected vehicle (1); `Charging` is 2; `Finishing` is
+3 (charged); `Unavailable` and `Faulted` are 0. A live power reading above
+50 W wins over an idle status.
+
+## One owner
+
+The integrated charger projection (`CHARGER_ENABLED`, Mercedes/evcc) publishes
+the same measurement paths. Exactly one writer is allowed, so the service
+refuses to start when both `OCPP_SNAPSHOT_URL` and `CHARGER_ENABLED` are set.
+The vehicle service keeps running from its usual source either way.
+
+## Read-only
+
+The proxy is only read. The bridge sends no OCPP frame, opens no CSMS session
+and writes nothing back, so there is no command path. `/SetCurrent` and the
+other compatibility paths remain read-only.
+
+## Checking it
+
+```sh
+ssh root@cerbo 'tail -n 40 /var/log/dbus-ev/current'
+ssh root@cerbo 'dbus -y com.victronenergy.evcharger.charger /Ac/Power GetValue'
+ssh root@cerbo 'dbus -y com.victronenergy.evcharger.charger /Ac/Energy/Forward GetValue'
+```
+
+The log shows `OCPP snapshot unavailable: ...` once when the proxy stops
+answering and `OCPP snapshot recovered` when it returns. Repeated failures do
+not repeat the warning.

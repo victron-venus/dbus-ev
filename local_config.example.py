@@ -33,6 +33,16 @@ CHARGER_PHASES = 1
 # This is documentation for the charger's own CSMS target; the bridge never
 # connects there and owns no command path. No credentials, query or fragment.
 OCPP_ENDPOINT = ""
+# Optional read-only charger telemetry from the OCPP proxy on the LAN, e.g.
+# "http://10.0.0.58:30901/snapshot". The proxy serves the last
+# StatusNotification and MeterValues values, so the GX keeps the charger when
+# the internet or Home Assistant is down. http:// or https:// only; no
+# credentials, query or fragment. Values older than OCPP_SNAPSHOT_TTL seconds
+# are cleared. Do not enable this together with CHARGER_ENABLED: both publish
+# the same charger measurement paths.
+OCPP_SNAPSHOT_URL = ""
+OCPP_SNAPSHOT_TTL = 15.0  # s; older snapshots are published as unavailable
+OCPP_SNAPSHOT_INTERVAL = 5.0  # s; one request at a time
 # Optional local Cerbo acload meter. No round trip through Home Assistant.
 CERBO_METER_INSTANCE = None
 CERBO_METER_TTL = 15.0

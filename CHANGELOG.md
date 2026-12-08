@@ -4,6 +4,7 @@
 
 ### Added
 
+- Read charger telemetry from the OCPP proxy over HTTP on the LAN with `OCPP_SNAPSHOT_URL`, so the GX device keeps charger power, current, voltage, energy and status when Home Assistant or the internet is down. Values expire after `OCPP_SNAPSHOT_TTL` (15 s) and are cleared rather than shown as live; the lifetime register cannot move backwards. The reader is read-only and mutually exclusive with `CHARGER_ENABLED`. See [docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
 - Report an operator-configured OCPP 1.6 endpoint as the read-only `/OcppEndpoint` path on the charger service. Accept only `ws://` and `wss://` URLs with a host and optional path; credentials, query strings, fragments, other schemes and out-of-range ports are rejected with a warning and leave the path unpublished. The bridge never connects to the endpoint and gains no command path. See [docs/ocpp-endpoint.md](docs/ocpp-endpoint.md).
 
 ### Changed
