@@ -10,6 +10,10 @@ Mercedes integration, optional multi-brand providers and the release records.
 - [Experimental multi-brand vehicle providers](vehicles.md) — the optional persistent engine selected by `DATA_SOURCE = "evcc"`.
 - [Provider cryptography policy](provider-cryptography.md) — the 35 catalog templates the optional engine accepts.
 
+## Charger
+
+- [OCPP endpoint (read-only)](ocpp-endpoint.md) — the CSMS or proxy address reported as `/OcppEndpoint`, its validation rules, and the deployment boundaries.
+
 ## Assurance
 
 - [Security assurance case](security-assurance.md) — the three data-reading paths and what the case covers.

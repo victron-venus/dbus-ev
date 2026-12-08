@@ -43,6 +43,7 @@ class Charger:
         phases=1,
         name="EV Charger",
         connection="Mercedes / local meter",
+        ocpp_endpoint="",
     ):
         self.service = EvChargerService(
             instance,
@@ -52,6 +53,7 @@ class Charger:
             product_name="dbus-ev",
             connection=connection,
             register=False,
+            ocpp_endpoint=ocpp_endpoint,
         )
         self.phases = phases
         self.service.svc["/NrOfPhases"] = phases

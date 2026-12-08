@@ -13,6 +13,8 @@ import math
 # Shared protocol identifiers keep publication and update paths consistent.
 DBUS_MODE_PATH = "/Mode"
 DBUS_SET_CURRENT_PATH = "/SetCurrent"
+# Informational, read-only: the OCPP CSMS endpoint an operator configured.
+DBUS_OCPP_ENDPOINT_PATH = "/OcppEndpoint"
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +146,7 @@ class EvChargerService:
         connection: str = "Local",
         bus_suffix: str = "ha",
         register: bool = True,
+        ocpp_endpoint: str = "",
     ) -> None:
         self.instance = instance
         self._registered = False
@@ -163,6 +166,12 @@ class EvChargerService:
         # --- device info paths ---------------------------------------------
         self.svc.add_path("/Model", "")
         self.svc.add_path("/NrOfPhases", 1)
+
+        # Read-only report of the configured OCPP endpoint. It is not part of
+        # the evcharger contract and VRM ignores it, so it is published only
+        # when an operator set one, and it exposes no command path.
+        if ocpp_endpoint:
+            self.svc.add_path(DBUS_OCPP_ENDPOINT_PATH, ocpp_endpoint)
 
         # --- position: 0=AC Output, 1=AC Input (V2G) --------------------
         self.svc.add_path("/Position", POSITION_AC_OUTPUT)

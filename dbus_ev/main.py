@@ -211,6 +211,7 @@ def build_app() -> App:
             phases=config.CHARGER_PHASES,
             name=config.CHARGER_NAME,
             connection=f"{config.DATA_SOURCE} / local meter",
+            ocpp_endpoint=config.OCPP_ENDPOINT,
         )
     services = EVEvices(
         ev_instance=config.DEVICE_INSTANCE,
