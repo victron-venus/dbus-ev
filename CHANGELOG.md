@@ -10,6 +10,10 @@
 
 Use the existing update procedure and preserve local configuration. No new setting is required and no configuration migration is required.
 
+### Security
+
+- The change only affects the value published for an idle or suspended charge point. The snapshot reader stays read-only, keeps the same URL checks, and adds no command path and no network destination.
+
 ## [0.2.17] - 2026-12-09
 
 ### Added
