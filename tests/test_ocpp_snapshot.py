@@ -231,6 +231,33 @@ def test_snapshot_values_are_projected_in_venus_units(charger):
     assert svc["/Ac/Energy/Forward"] == 313.014  # Wh -> kWh
 
 
+def test_an_idle_charge_point_publishes_a_measured_zero(charger):
+    charger.update_ocpp({"chargePoint": True, "idle": True, "status": "Available", "meter": {}})
+
+    svc = charger.service.svc
+    assert svc["/Ac/Power"] == 0
+    assert svc["/Ac/L1/Power"] == 0
+    assert svc["/Status"] == 1
+
+
+def test_an_idle_charge_point_ignores_the_last_session_power(charger):
+    charger.update_ocpp(dict(SNAPSHOT, idle=False))
+    assert charger.service.svc["/Ac/Power"] == 4180.5
+
+    charger.update_ocpp(dict(SNAPSHOT, idle=True, status="Finishing"))
+
+    assert charger.service.svc["/Ac/Power"] == 0
+    assert charger.service.svc["/Ac/L1/Power"] == 0
+
+
+@pytest.mark.parametrize("status", ["Charging", "SuspendedEV", "SuspendedEVSE"])
+def test_a_flowing_status_without_a_meter_reading_stays_unknown(charger, status):
+    charger.update_ocpp({"chargePoint": True, "idle": True, "status": status, "meter": {}})
+
+    assert charger.service.svc["/Ac/Power"] is None
+    assert charger.service.svc["/Ac/L1/Power"] is None
+
+
 def test_missing_measurands_stay_unknown_instead_of_zero(charger):
     charger.update_ocpp({"chargePoint": True, "status": "Charging", "meter": {}})
 
