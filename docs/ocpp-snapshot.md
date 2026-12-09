@@ -20,9 +20,11 @@ OCPP_SNAPSHOT_TIMEOUT = 8.0  # s; a stalled LAN request is dropped
 ```
 
 A failed request is retried once after one second, inside the same poll. A
-single dropped or stalled LAN connection therefore does not wait for the next
-interval and does not clear the charger values. Only when both attempts fail
-does the poll count as failed, and that is logged once per outage.
+dropped LAN connection therefore does not wait for the next interval. The last
+values stay live while the snapshot is younger than `OCPP_SNAPSHOT_TTL`. Two
+full `OCPP_SNAPSHOT_TIMEOUT` waits plus the one-second retry take longer than
+the TTL, so a hard stall can still clear the values. Only when both attempts
+fail does the poll count as failed, and that is logged once per outage.
 
 `http://` and `https://` are accepted. Values are rejected with a warning and
 leave the reader off when they carry credentials, a query string, a fragment,
@@ -39,15 +41,23 @@ another scheme, no host or an out-of-range port. The same length limit as
 | `meter["Voltage"]` or `.Phase.L1` | `/Ac/L1/Voltage` |
 | `meter["Energy.Active.Import.Register"]` | `/Ac/Energy/Forward` (kWh) |
 | `status` | `/Status` (Venus enum) |
-| `chargePoint` | `/Connected` |
+| `chargePoint` | `/Connected` (1 unless `false`) |
+
+When the snapshot has no total power, `/Ac/Power` is the sum of the phase
+powers it does have. Values are rounded before they go out: `/Ac/Power` and
+`/Ac/L1/Power` to 1 decimal, `/Current` to 2, `/Ac/L1/Voltage` to 1 and
+`/Ac/Energy/Forward` to 3.
 
 Energy is converted from Wh when the snapshot says Wh and is accepted already
-in kWh; any other unit leaves the path unknown. A lower lifetime register is
-treated as an old frame and cannot move the value backwards.
+in kWh; a missing unit or any other unit leaves the path unknown. A lower
+lifetime register is treated as an old frame and cannot move the value
+backwards; the guard lives in memory, so a restart starts from the register
+again.
 
 Missing measurands stay unknown. The bridge never invents a zero, and a
-snapshot older than `OCPP_SNAPSHOT_TTL` clears every value it published, so a
-last-known reading never looks live.
+snapshot older than `OCPP_SNAPSHOT_TTL` clears every measurement it published,
+so a last-known reading never looks live. An expired snapshot also sets
+`/Connected` to 0 and `/Status` to 0 (disconnected).
 
 An empty `meter` in the proxy snapshot means the charge point sends no
 `MeterValues` frames, which is normal when no session runs. The proxy keeps the
@@ -56,8 +66,8 @@ last readings in memory only, so a proxy restart clears them. In both cases
 
 Status mapping: `Available`, `Preparing`, `Reserved`, `SuspendedEV` and
 `SuspendedEVSE` mean a connected vehicle (1); `Charging` is 2; `Finishing` is
-3 (charged); `Unavailable` and `Faulted` are 0. A live power reading above
-50 W wins over an idle status.
+3 (charged); `Unavailable` and `Faulted` are 0. Any other status leaves
+`/Status` unknown. A live power reading above 50 W wins over any status.
 
 ## One owner
 
