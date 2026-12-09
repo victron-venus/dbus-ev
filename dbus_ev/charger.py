@@ -27,6 +27,12 @@ OCPP_STATUS = {
     "faulted": STATUS_DISCONNECTED,
 }
 
+# Statuses in which a charge point transfers no energy. With no open
+# transaction they describe an idle charger whose load is a measured zero.
+NO_FLOW_STATUS = frozenset(
+    {"available", "preparing", "reserved", "finishing", "unavailable", "faulted"}
+)
+
 
 def _sample(meter, *names):
     """Return (value, unit) from the first measurand the proxy published."""
@@ -150,6 +156,13 @@ class Charger:
         if power is None and any(value is not None for value in phases):
             power = sum(value for value in phases if value is not None)
         l1_power = phases[0] if phases[0] is not None else power
+        status_text = str(snapshot.get("status") or "").strip().lower()
+        if snapshot.get("idle") is True and status_text in NO_FLOW_STATUS:
+            # An idle charge point draws nothing. A measured zero lets a
+            # consumer tell "no EV load now" from "no EV data", and stops the
+            # last session's power from looking live after it ended.
+            power = 0.0
+            l1_power = 0.0
         current, _ = _sample(meter, "Current.Import", "Current.Import.Phase.L1")
         voltage, _ = _sample(meter, "Voltage", "Voltage.Phase.L1")
         raw_energy, energy_unit = _sample(meter, "Energy.Active.Import.Register")
@@ -159,7 +172,7 @@ class Charger:
                 energy = self._energy_kwh
             else:
                 self._energy_kwh = energy
-        status = OCPP_STATUS.get(str(snapshot.get("status") or "").strip().lower())
+        status = OCPP_STATUS.get(status_text)
         if usable and power is not None and power > 50:
             # A live power reading is stronger evidence than an idle status.
             status = STATUS_CHARGING

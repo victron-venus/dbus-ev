@@ -9,6 +9,7 @@
 ### Fixed
 
 - Make the LAN read of the OCPP proxy tolerant of one stalled request: a failed poll is retried once after one second before it counts as an outage, and the socket timeout is configurable with `OCPP_SNAPSHOT_TIMEOUT` (8 s by default). The charger values stay published while the retry succeeds, and the warning still appears once per real outage.
+- Publish a measured 0 W on the charger when the OCPP snapshot says the charge point is idle and its status transfers no energy. A consumer such as inverter-control can then tell "no EV load now" from "no EV data", and the last session's power no longer looks live after a stop.
 
 ### Upgrade
 
