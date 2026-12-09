@@ -10,9 +10,24 @@
     "gitHubInfo",
     "version",
     "local_config.example.py",
+    "configure.py",
+    "install-mercedes-deps.sh",
+    "requirements-mercedes.txt",
+    "ha",
+    "vehicle-engine",
+    "scripts/build-vehicle-engine.sh",
+    "docs/vehicles.md",
+    "docs/mercedes-upstream.md",
+    "docs/mercedes-migration.md",
     "pyproject.toml",
     "uv.lock",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    ".python-version",
+    "install-tls-deps.sh",
+    "requirements-tls.txt",
+    "docs/provider-cryptography.md",
+    "docs/tls-dependencies.md",
+    "requirements-tls-armv7.txt"
   ]
 }

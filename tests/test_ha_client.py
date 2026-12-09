@@ -3,10 +3,14 @@
 Run: pytest tests/test_ha_client.py -v --cov=dbus_ev
 """
 
+# Tests inspect breaker counters and the rendered template directly.
+# pylint: disable=protected-access
+
 import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from jinja2 import Environment
 from requests.exceptions import ConnectionError as ReqConnError
 from requests.exceptions import Timeout
 
@@ -14,16 +18,12 @@ from dbus_ev import ha_client as ha_client_mod
 from dbus_ev.ha_client import (
     CircuitBreaker,
     HaClient,
+    HaEntities,
     _is_ha_entity,
     build_template,
     map_charging_state,
     state_is_on,
 )
-
-try:
-    from jinja2 import Environment
-except ImportError:  # pragma: no cover - jinja2 optional
-    Environment = None
 
 
 class FakeClock:
@@ -40,25 +40,30 @@ class FakeClock:
 
 
 def make_client(**kw):
+    entity_fields = (
+        "soc",
+        "target_soc",
+        "vin",
+        "battery_capacity",
+        "charging_state",
+        "odometer",
+        "range_to_go",
+        "latitude",
+        "longitude",
+        "at_site",
+        "current",
+        "power",
+    )
+    entities = HaEntities(
+        **{field: kw.pop(f"{field}_entity", f"sensor.{field}") for field in entity_fields}
+    )
     defaults = {
         "base_url": "http://ha:8123",
         "token": "tok",
-        "soc_entity": "sensor.soc",
-        "target_soc_entity": "sensor.target_soc",
-        "vin_entity": "sensor.vin",
-        "battery_capacity_entity": "sensor.battery_capacity",
-        "charging_state_entity": "sensor.charging_state",
-        "odometer_entity": "sensor.odometer",
-        "range_to_go_entity": "sensor.range_to_go",
-        "latitude_entity": "sensor.latitude",
-        "longitude_entity": "sensor.longitude",
-        "at_site_entity": "sensor.at_site",
-        "current_entity": "sensor.current",
-        "power_entity": "sensor.power",
         "timeout": 3.0,
     }
     defaults.update(kw)
-    return HaClient(**defaults)
+    return HaClient(entities=entities, **defaults)
 
 
 def template_response(
@@ -193,8 +198,6 @@ def test_build_template_entity_vin_uses_states():
 def test_build_template_renders_in_jinja():
     """Rendered template must parse in real Jinja2 — proves the expression
     is well-formed (the fix for /api/template 400)."""
-    pytest.importorskip("jinja2")
-    assert Environment is not None
     t = build_template(
         soc_entity="sensor.soc",
         target_soc_entity="",
@@ -215,7 +218,7 @@ def test_build_template_renders_in_jinja():
     Environment(autoescape=True).parse(t)
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_poll_static_vin_uses_literal_no_ha_call_for_vin(post):
     """Static VIN: client never asks HA to resolve it; VIN returned as string."""
     c = make_client(vin_entity="4JGDM0EB0PA123456")
@@ -238,7 +241,7 @@ def test_state_is_on_mapping():
     assert state_is_on(None) is None
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_poll_success(post):
     post.return_value = template_response()
     c = make_client()
@@ -252,7 +255,7 @@ def test_poll_success(post):
     assert "states('sensor.soc')" in kwargs["json"]["template"]
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_poll_empty_optional_entities_return_none(post):
     """Empty optional entities -> poll returns None for those fields."""
     c = make_client(
@@ -293,7 +296,7 @@ def test_poll_empty_optional_entities_return_none(post):
     assert r["at_site"] is None
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_poll_failure_serves_last_known(post):
     post.return_value = template_response()
     c = make_client()
@@ -306,7 +309,7 @@ def test_poll_failure_serves_last_known(post):
     assert second["soc"] == 42.0  # last-known served
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_circuit_breaker_opens_and_resets(post, monkeypatch):
     clock = FakeClock()
     breaker = CircuitBreaker(threshold=3, reset_timeout=60.0)
@@ -330,23 +333,12 @@ def test_circuit_breaker_opens_and_resets(post, monkeypatch):
     assert breaker.is_open is False
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
+@patch("requests.Session.post")
 def test_unconfigured_client_shortcircuits(post):
     c = HaClient(
         base_url="",
         token="",
-        soc_entity="sensor.soc",
-        target_soc_entity="",
-        vin_entity="",
-        battery_capacity_entity="",
-        charging_state_entity="",
-        odometer_entity="",
-        range_to_go_entity="",
-        latitude_entity="",
-        longitude_entity="",
-        at_site_entity="",
-        current_entity="",
-        power_entity="",
+        entities=HaEntities(soc="sensor.soc"),
     )
     r = c.poll()
     assert r["ok"] is False
@@ -354,8 +346,8 @@ def test_unconfigured_client_shortcircuits(post):
     assert post.call_count == 0
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
-@patch("dbus_ev.ha_client.requests.Session.get")
+@patch("requests.Session.post")
+@patch("requests.Session.get")
 def test_poll_power_no_unit_assumes_kw(get, post):
     """Power sensor without unit_of_measurement: assume kW -> W.
 
@@ -371,8 +363,8 @@ def test_poll_power_no_unit_assumes_kw(get, post):
     assert r["power"] is None  # template_response has no power key, so power=None
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
-@patch("dbus_ev.ha_client.requests.Session.get")
+@patch("requests.Session.post")
+@patch("requests.Session.get")
 def test_poll_power_kw_to_w_conversion(get, post):
     """Power=9.5 kW from HA -> 9500 W on D-Bus."""
     payload = {
@@ -398,8 +390,8 @@ def test_poll_power_kw_to_w_conversion(get, post):
     assert r["power"] == 9500.0  # 9.5 kW * 1000 = 9500 W
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
-@patch("dbus_ev.ha_client.requests.Session.get")
+@patch("requests.Session.post")
+@patch("requests.Session.get")
 def test_poll_power_explicit_kw_unit(get, post):
     """Power sensor with unit_of_measurement=kW -> converted to W."""
     payload = {
@@ -426,8 +418,8 @@ def test_poll_power_explicit_kw_unit(get, post):
     assert r["power"] == 9500.0
 
 
-@patch("dbus_ev.ha_client.requests.Session.post")
-@patch("dbus_ev.ha_client.requests.Session.get")
+@patch("requests.Session.post")
+@patch("requests.Session.get")
 def test_poll_power_w_unit_no_conversion(get, post):
     """Power sensor with unit_of_measurement=W -> published as-is (W)."""
     payload = {
@@ -478,3 +470,64 @@ def test_map_charging_state():
     assert map_charging_state("foo") == 255
     # None -> None
     assert map_charging_state(None) is None
+
+
+@patch("requests.Session.post")
+def test_poll_normalized_snapshot_survives_next_request_failure(post):
+    client = make_client(breaker=CircuitBreaker(threshold=3))
+    payload = {
+        "soc": " \u200742.5\u00a0",
+        "target_soc": " UnKnOwN ",
+        "vin": " \tVINEXAMPLE ",
+        "battery_capacity": "NaN",
+        "charging_state": " CHARGING ",
+        "odometer": ["42"],
+        "range_to_go": "10",
+        "range_to_go_unit": "mi",
+        "latitude": {},
+        "longitude": False,
+        "at_site": "true",
+        "current": " -1e9999 ",
+        "power": " 1.25 ",
+        "power_unit": "kW",
+    }
+    post.side_effect = [
+        ReqConnError("not ready"),
+        MagicMock(status_code=200, text=json.dumps(payload)),
+        Timeout("unavailable"),
+    ]
+
+    assert client.poll()["ok"] is False
+    assert client.breaker._failures == 1
+    before = client.last_known
+    live = client.poll()
+    expected = {
+        "soc": 42.5,
+        "target_soc": None,
+        "vin": "VINEXAMPLE",
+        "battery_capacity": None,
+        "charging_state": 3,
+        "odometer": None,
+        "range_to_go": pytest.approx(16.09344),
+        "latitude": None,
+        "longitude": None,
+        "at_site": True,
+        "current": None,
+        "power": 1250.0,
+    }
+    assert live == {**expected, "ok": True}
+    assert client.last_known == expected
+    assert client.last_known is not before
+    assert client.last_known is not live
+    assert client.breaker._failures == 0
+
+    cached = client.last_known
+    failed = client.poll()
+    assert failed == {**expected, "ok": False}
+    assert client.last_known is cached
+    assert failed is not cached
+    assert client.breaker._failures == 1
+    assert post.call_count == 3
+    for request in post.call_args_list:
+        assert request.args == ("http://ha:8123/api/template",)
+        assert request.kwargs == {"json": {"template": client._template}, "timeout": 3.0}

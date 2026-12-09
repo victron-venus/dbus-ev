@@ -1,0 +1,1162 @@
+{
+  "upstream": "github.com/evcc-io/evcc",
+  "revision": "0bd94d01de8d4d5702a8727a6ec3144313d7a246",
+  "status": "experimental; no vehicle-account validation",
+  "templates": [
+    {
+      "template": "aiways",
+      "brands": [
+        "Aiways"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password",
+        "vin"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "myalpine",
+      "brands": [
+        "Alpine"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "audi",
+      "brands": [
+        "Audi"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "welcomecharge",
+        "streaming",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "cardata",
+      "brands": [
+        "BMW",
+        "Mini"
+      ],
+      "oauth": true,
+      "parameters": [
+        "vin",
+        "clientid",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "vin",
+        "clientid"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "carwings",
+      "brands": [
+        "Nissan"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "citroen",
+      "brands": [
+        "Citro\u00ebn"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "accessToken",
+        "refreshToken",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "password",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "accessToken",
+        "refreshToken"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "dacia",
+      "brands": [
+        "Dacia"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "ds",
+      "brands": [
+        "DS"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "accessToken",
+        "refreshToken",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "password",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "accessToken",
+        "refreshToken"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "fiat",
+      "brands": [
+        "Fiat",
+        "Jeep"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "pin",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "ford-connect-query",
+      "brands": [
+        "Ford"
+      ],
+      "oauth": true,
+      "parameters": [
+        "clientid",
+        "clientsecret",
+        "redirecturi",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "clientid",
+        "clientsecret",
+        "redirecturi"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "genesis",
+      "brands": [
+        "Genesis"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "language"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "hyundai-us",
+      "brands": [
+        "Hyundai"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "pin",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password",
+        "pin"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "hyundai",
+      "brands": [
+        "Hyundai"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "language",
+        "region"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "kia",
+      "brands": [
+        "Kia"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "language"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "lexus",
+      "brands": [
+        "Lexus"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "livewire",
+      "brands": [
+        "LiveWire"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "deviceuuid",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password",
+        "deviceuuid"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "mg",
+      "brands": [
+        "MG"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "region",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password",
+        "vin",
+        "region"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "myskoda",
+      "brands": [
+        "\u0160koda"
+      ],
+      "oauth": false,
+      "parameters": [
+        "apikey",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "welcomecharge",
+        "sandbox",
+        "cache",
+        "timeout"
+      ],
+      "required_parameters": [
+        "apikey",
+        "vin"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "nissan-ariya",
+      "brands": [
+        "Nissan"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "expiry"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "nissan",
+      "brands": [
+        "Nissan"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "niu-e-scooter",
+      "brands": [
+        "NIU"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "serial",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "title",
+        "icon",
+        "capacity"
+      ],
+      "required_parameters": [
+        "user",
+        "password",
+        "serial"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "opel",
+      "brands": [
+        "Opel"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "accessToken",
+        "refreshToken",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "password",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "accessToken",
+        "refreshToken"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "peugeot",
+      "brands": [
+        "Peugeot"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "accessToken",
+        "refreshToken",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "password",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "accessToken",
+        "refreshToken"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "polestar-data-portal",
+      "brands": [
+        "Polestar"
+      ],
+      "oauth": false,
+      "parameters": [
+        "clientid",
+        "clientsecret",
+        "accountid",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "clientid",
+        "clientsecret",
+        "accountid"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "renault",
+      "brands": [
+        "Renault"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "alternativewakeup",
+        "wakeupmode"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "cupra",
+      "brands": [
+        "Cupra"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "welcomecharge",
+        "streaming",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "seat",
+      "brands": [
+        "Seat"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "welcomecharge",
+        "streaming",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "skoda",
+      "brands": [
+        "\u0160koda"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "timeout"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "smart-hello",
+      "brands": [
+        "Smart"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "coarsecurrent",
+        "streaming",
+        "welcomecharge",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "subaru",
+      "brands": [
+        "Subaru"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "tesla",
+      "brands": [
+        "Tesla"
+      ],
+      "oauth": false,
+      "parameters": [
+        "clientId",
+        "accessToken",
+        "refreshToken",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "control",
+        "commandProxy",
+        "proxyToken",
+        "cache"
+      ],
+      "required_parameters": [
+        "clientId",
+        "accessToken",
+        "refreshToken"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "toyota",
+      "brands": [
+        "Toyota"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "cache"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": true
+    },
+    {
+      "template": "volvo-connected",
+      "brands": [
+        "Volvo"
+      ],
+      "oauth": true,
+      "parameters": [
+        "vccapikey",
+        "clientId",
+        "clientSecret",
+        "redirectUri",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled",
+        "vin",
+        "accessToken",
+        "refreshToken"
+      ],
+      "required_parameters": [
+        "vccapikey",
+        "clientId",
+        "clientSecret",
+        "redirectUri"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "vw",
+      "brands": [
+        "Volkswagen"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "timeout",
+        "coarsecurrent",
+        "welcomecharge",
+        "streaming",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    },
+    {
+      "template": "zero",
+      "brands": [
+        "Zero Motorcycles"
+      ],
+      "oauth": false,
+      "parameters": [
+        "user",
+        "password",
+        "vin",
+        "title",
+        "icon",
+        "capacity",
+        "phases",
+        "mode",
+        "minCurrent",
+        "maxCurrent",
+        "maxPower",
+        "identifiers",
+        "priority",
+        "cache",
+        "climaterdisabled",
+        "autodetectdisabled",
+        "wakeupdisabled"
+      ],
+      "required_parameters": [
+        "user",
+        "password"
+      ],
+      "requires_legacy_crypto_opt_in": false
+    }
+  ]
+}

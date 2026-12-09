@@ -42,10 +42,14 @@ class NullDbusService:
     def __init__(self, service_name: str, **_kwargs) -> None:
         self.service_name = service_name
         self.items: dict[str, object] = {}
+        self.descriptions: dict[str, str] = {}
+        self.writeable: dict[str, bool] = {}
         self._onchange: dict[str, callable] = {}
 
     def add_path(self, path, value, description="", writeable=False, onchangecallback=None, **_kw):
         self.items[path] = value
+        self.descriptions[path] = description
+        self.writeable[path] = writeable
         if onchangecallback:
             self._onchange[path] = onchangecallback
 
@@ -165,13 +169,13 @@ class EVEvices:
         self.ev.add_path("/Position", 0)  # 0 = AC Output (grid/inverter -> car)
         self.ev.add_path("/PositionIsAdjustable", 0)
         self.ev.add_path("/IsGenericEnergyMeter", 0)
-        self.ev.add_path("/Mode", 0)  # 0=Manual, 1=Auto, 2=Scheduled
-        self.ev.add_path("/StartStop", 0)  # 0=Disabled, 1=Enabled
+        self.ev.add_path("/Mode", 0)  # Mode: manual (0), auto (1), scheduled (2)
+        self.ev.add_path("/StartStop", 0)  # StartStop: disabled (0), enabled (1)
         self.ev.add_path(PATH_AC_POWER, 0, "i")  # W (INT32 — evcharger wiki)
         self.ev.add_path("/Ac/Energy/Forward", 0)  # kWh
         self.ev.add_path(PATH_AC_L1_POWER, 0, "i")
-        self.ev.add_path("/Ac/L2/Power", 0, "i")
-        self.ev.add_path("/Ac/L3/Power", 0, "i")
+        self.ev.add_path("/Ac/L2/Power", None, "i")
+        self.ev.add_path("/Ac/L3/Power", None, "i")
         self.ev.add_path("/Ac/L1/Voltage", 0)
         self.ev.add_path("/Ac/L1/Current", 0)
         self.ev.add_path("/Current", 0)  # A
@@ -262,6 +266,10 @@ class EVEvices:
             p = int(power_w)
         self.ev[PATH_AC_POWER] = p
         self.ev[PATH_AC_L1_POWER] = p
+        # Consumers may sum phase paths when total power is unavailable. Idle
+        # placeholders on unused phases must not turn an unknown total into 0 W.
+        self.ev["/Ac/L2/Power"] = 0 if p is not None else None
+        self.ev["/Ac/L3/Power"] = 0 if p is not None else None
 
     def update_current(self, _current_a: float | None) -> None:
         """No-op for EV service (no /Current path on the D-Bus wiki).
