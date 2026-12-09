@@ -13,6 +13,7 @@ Mercedes integration, optional multi-brand providers and the release records.
 ## Charger
 
 - [OCPP endpoint (read-only)](ocpp-endpoint.md) — the CSMS or proxy address reported as `/OcppEndpoint`, its validation rules, and the deployment boundaries.
+- [OCPP snapshot (read-only telemetry)](ocpp-snapshot.md) — LAN charger readings from the OCPP proxy, the retry and timeout settings, and the published paths.
 
 ## Assurance
 
