@@ -59,13 +59,14 @@ snapshot older than `OCPP_SNAPSHOT_TTL` clears every measurement it published,
 so a last-known reading never looks live. An expired snapshot also sets
 `/Connected` to 0 and `/Status` to 0 (disconnected).
 
-One case is not missing data: when the snapshot says `idle` is true and the
-status transfers no energy (`Available`, `Preparing`, `Reserved`, `Finishing`,
-`Unavailable`, `Faulted`), `/Ac/Power` and `/Ac/L1/Power` are 0. The charge
-point has no open transaction, so no load flows. This measured zero also stops
-the last session's power from looking live after a stop. A consumer such as
-inverter-control can then tell "no EV load now" from "no EV data"; without the
-zero it treats an idle charger as a missing meter.
+One case is not missing data: when the status transfers no energy (`Available`,
+`Preparing`, `Reserved`, `SuspendedEV`, `SuspendedEVSE`, `Finishing`,
+`Unavailable`, `Faulted`) and the snapshot has no power reading, `/Ac/Power`
+and `/Ac/L1/Power` are 0. A suspended session keeps the cable attached but
+stops the current, so no load flows. The same zero applies when the snapshot is
+idle, even if the meter still holds the last session's frame. A consumer such
+as inverter-control can then tell "no EV load now" from "no EV data"; without
+the zero it treats an idle charger as a missing meter.
 
 An empty `meter` in the proxy snapshot means the charge point sends no
 `MeterValues` frames, which is normal when no session runs. The proxy keeps the
