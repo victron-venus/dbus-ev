@@ -1,9 +1,11 @@
 """LAN reads of the OCPP proxy snapshot and their charger projection."""
 
 import logging
+from datetime import UTC, datetime
 
 import pytest
 
+from dbus_ev import charger as charger_module
 from dbus_ev import config, main
 from dbus_ev.charger import Charger
 from dbus_ev.ocpp_snapshot import OcppSnapshotClient
@@ -255,6 +257,62 @@ def test_a_flowing_status_without_a_meter_reading_stays_unknown(charger):
 
     assert charger.service.svc["/Ac/Power"] is None
     assert charger.service.svc["/Ac/L1/Power"] is None
+
+
+def _freeze_clock(monkeypatch, stamp="2026-12-09T22:00:00Z"):
+    fixed = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    monkeypatch.setattr(charger_module, "_now", fixed.timestamp)
+
+
+def test_a_stale_meter_frame_is_not_published_while_charging(charger, monkeypatch):
+    _freeze_clock(monkeypatch)
+
+    charger.update_ocpp(
+        dict(SNAPSHOT, meterUpdatedAt="2026-12-09T21:55:00Z", transactionId=7, idle=False)
+    )
+
+    svc = charger.service.svc
+    assert svc["/Ac/Power"] is None
+    assert svc["/Ac/L1/Power"] is None
+    assert svc["/Current"] is None
+    assert svc["/Status"] == 2
+
+
+def test_a_fresh_meter_frame_is_published_while_charging(charger, monkeypatch):
+    _freeze_clock(monkeypatch)
+
+    charger.update_ocpp(
+        dict(SNAPSHOT, meterUpdatedAt="2026-12-09T21:59:30Z", transactionId=7, idle=False)
+    )
+
+    assert charger.service.svc["/Ac/Power"] == 4180.5
+    assert charger.service.svc["/Current"] == 18.2
+
+
+def test_a_meter_frame_without_a_timestamp_is_published(charger, monkeypatch):
+    _freeze_clock(monkeypatch)
+
+    charger.update_ocpp(dict(SNAPSHOT, transactionId=7, idle=False))
+
+    assert charger.service.svc["/Ac/Power"] == 4180.5
+
+
+@pytest.mark.parametrize("status", ["SuspendedEV", "SuspendedEVSE"])
+def test_a_stale_frame_still_publishes_zero_for_a_suspended_status(charger, monkeypatch, status):
+    _freeze_clock(monkeypatch)
+
+    charger.update_ocpp(
+        {
+            "chargePoint": True,
+            "idle": False,
+            "status": status,
+            "transactionId": 7,
+            "meterUpdatedAt": "2026-12-09T21:55:00Z",
+            "meter": {"Power.Active.Import": {"value": 4180.5, "unit": "W"}},
+        }
+    )
+
+    assert charger.service.svc["/Ac/Power"] == 0
 
 
 @pytest.mark.parametrize("status", ["SuspendedEV", "SuspendedEVSE"])
