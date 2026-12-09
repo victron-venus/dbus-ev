@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.19] - Unreleased
+## [0.2.19] - 2026-12-09
 
 ### Fixed
 
