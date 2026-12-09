@@ -250,12 +250,25 @@ def test_an_idle_charge_point_ignores_the_last_session_power(charger):
     assert charger.service.svc["/Ac/L1/Power"] == 0
 
 
-@pytest.mark.parametrize("status", ["Charging", "SuspendedEV", "SuspendedEVSE"])
-def test_a_flowing_status_without_a_meter_reading_stays_unknown(charger, status):
-    charger.update_ocpp({"chargePoint": True, "idle": True, "status": status, "meter": {}})
+def test_a_flowing_status_without_a_meter_reading_stays_unknown(charger):
+    charger.update_ocpp({"chargePoint": True, "idle": True, "status": "Charging", "meter": {}})
 
     assert charger.service.svc["/Ac/Power"] is None
     assert charger.service.svc["/Ac/L1/Power"] is None
+
+
+@pytest.mark.parametrize("status", ["SuspendedEV", "SuspendedEVSE"])
+def test_a_suspended_status_without_a_meter_reading_publishes_zero(charger, status):
+    # The cable stays attached and the transaction stays open, but no current
+    # flows. A missing reading is a zero load, not a missing meter.
+    charger.update_ocpp(
+        {"chargePoint": True, "idle": False, "status": status, "meter": {}, "transactionId": 7}
+    )
+
+    svc = charger.service.svc
+    assert svc["/Ac/Power"] == 0
+    assert svc["/Ac/L1/Power"] == 0
+    assert svc["/Status"] == 1
 
 
 def test_missing_measurands_stay_unknown_instead_of_zero(charger):
