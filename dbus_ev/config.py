@@ -213,6 +213,9 @@ OCPP_SNAPSHOT_TTL: float = float(_get("OCPP_SNAPSHOT_TTL", 15.0))
 OCPP_SNAPSHOT_INTERVAL: float = float(_get("OCPP_SNAPSHOT_INTERVAL", 5.0))
 # A single stalled LAN request is retried at once; this is its socket timeout.
 OCPP_SNAPSHOT_TIMEOUT: float = float(_get("OCPP_SNAPSHOT_TIMEOUT", 8.0))
+# A MeterValues frame older than this is not shown as a live reading while the
+# status transfers energy. The proxy keeps the last frame forever.
+OCPP_METER_MAX_AGE: float = float(_get("OCPP_METER_MAX_AGE", 90.0))
 CHARGER_BUS_SUFFIX: str = str(_get("CHARGER_BUS_SUFFIX", "charger"))
 CHARGER_NAME: str = str(_get("CHARGER_NAME", "EV Charger"))
 CHARGER_PHASES: int = int(_get("CHARGER_PHASES", 1))

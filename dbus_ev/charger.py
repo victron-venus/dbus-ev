@@ -1,6 +1,8 @@
 """Charger projection owned by dbus-ev, without another Mercedes client."""
 
 import math
+import time
+from datetime import UTC, datetime
 
 from .charger_service import (
     STATUS_CHARGED,
@@ -42,6 +44,21 @@ NO_FLOW_STATUS = frozenset(
         "faulted",
     }
 )
+
+
+def _now():
+    return time.time()
+
+
+def _meter_age(stamp):
+    """Seconds since the proxy's last MeterValues frame, or None if unknown."""
+    if not isinstance(stamp, str) or not stamp.strip():
+        return None
+    try:
+        when = datetime.strptime(stamp.strip(), "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    return max(0.0, _now() - when.timestamp())
 
 
 def _sample(meter, *names):
@@ -109,6 +126,7 @@ class Charger:
         name="EV Charger",
         connection="Mercedes / local meter",
         ocpp_endpoint="",
+        meter_max_age=90.0,
     ):
         self.service = EvChargerService(
             instance,
@@ -121,6 +139,7 @@ class Charger:
             ocpp_endpoint=ocpp_endpoint,
         )
         self.phases = phases
+        self.meter_max_age = float(meter_max_age)
         self.service.svc["/NrOfPhases"] = phases
         self._energy_kwh = None
         self.update({"ok": False})
@@ -167,7 +186,17 @@ class Charger:
             power = sum(value for value in phases if value is not None)
         l1_power = phases[0] if phases[0] is not None else power
         status_text = str(snapshot.get("status") or "").strip().lower()
-        if status_text in NO_FLOW_STATUS and (snapshot.get("idle") is True or power is None):
+        meter_age = _meter_age(snapshot.get("meterUpdatedAt"))
+        stale_frame = meter_age is not None and meter_age > self.meter_max_age
+        stale = status_text not in NO_FLOW_STATUS and stale_frame
+        if stale:
+            # The proxy keeps the last frame forever. While the status says
+            # energy flows, an old frame must not look like a live reading.
+            power = None
+            l1_power = None
+        if status_text in NO_FLOW_STATUS and (
+            snapshot.get("idle") is True or stale_frame or power is None or power <= 50
+        ):
             # A status that transfers no energy means no load. A measured zero
             # lets a consumer tell "no EV load now" from "no EV data", and an
             # idle snapshot also drops the last session's frame.
@@ -175,6 +204,9 @@ class Charger:
             l1_power = 0.0
         current, _ = _sample(meter, "Current.Import", "Current.Import.Phase.L1")
         voltage, _ = _sample(meter, "Voltage", "Voltage.Phase.L1")
+        if stale:
+            current = None
+            voltage = None
         raw_energy, energy_unit = _sample(meter, "Energy.Active.Import.Register")
         energy = _kwh(raw_energy, energy_unit) if raw_energy is not None else None
         if energy is not None:
