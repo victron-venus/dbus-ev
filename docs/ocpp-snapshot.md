@@ -49,6 +49,11 @@ Missing measurands stay unknown. The bridge never invents a zero, and a
 snapshot older than `OCPP_SNAPSHOT_TTL` clears every value it published, so a
 last-known reading never looks live.
 
+An empty `meter` in the proxy snapshot means the charge point sends no
+`MeterValues` frames, which is normal when no session runs. The proxy keeps the
+last readings in memory only, so a proxy restart clears them. In both cases
+`/Ac/Power` and `/Ac/Energy/Forward` stay unknown until the next `MeterValues`.
+
 Status mapping: `Available`, `Preparing`, `Reserved`, `SuspendedEV` and
 `SuspendedEVSE` mean a connected vehicle (1); `Charging` is 2; `Finishing` is
 3 (charged); `Unavailable` and `Faulted` are 0. A live power reading above
