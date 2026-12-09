@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.17] - Unreleased
+
+### Fixed
+
+- Make the LAN read of the OCPP proxy tolerant of one stalled request: a failed poll is retried once after one second before it counts as an outage, and the socket timeout is configurable with `OCPP_SNAPSHOT_TIMEOUT` (8 s by default). The charger values stay published while the retry succeeds, and the warning still appears once per real outage.
+
+### Upgrade
+
+Use the existing update procedure and preserve local configuration. No new setting is required; `OCPP_SNAPSHOT_TIMEOUT` has a safe default. No other configuration migration is required.
+
 ## [0.2.16] - Unreleased
 
 ### Added

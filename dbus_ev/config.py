@@ -211,6 +211,8 @@ OCPP_SNAPSHOT_URL: str = normalize_ocpp_snapshot_url(_get("OCPP_SNAPSHOT_URL", "
 # A snapshot older than this is cleared instead of shown as a live reading.
 OCPP_SNAPSHOT_TTL: float = float(_get("OCPP_SNAPSHOT_TTL", 15.0))
 OCPP_SNAPSHOT_INTERVAL: float = float(_get("OCPP_SNAPSHOT_INTERVAL", 5.0))
+# A single stalled LAN request is retried at once; this is its socket timeout.
+OCPP_SNAPSHOT_TIMEOUT: float = float(_get("OCPP_SNAPSHOT_TIMEOUT", 8.0))
 CHARGER_BUS_SUFFIX: str = str(_get("CHARGER_BUS_SUFFIX", "charger"))
 CHARGER_NAME: str = str(_get("CHARGER_NAME", "EV Charger"))
 CHARGER_PHASES: int = int(_get("CHARGER_PHASES", 1))
