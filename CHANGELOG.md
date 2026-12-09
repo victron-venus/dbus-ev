@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.16] - Unreleased
+
+### Added
+
+- Read charger telemetry directly from the OCPP proxy over HTTP on the LAN with `OCPP_SNAPSHOT_URL`, so the GX device keeps charger power, current, voltage, energy and status when Home Assistant or the internet is down. See [docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
+
+### Upgrade
+
+Use the existing update procedure and preserve local configuration. Provision the pinned TLS dependencies with `install-tls-deps.sh` before updating. Set `OCPP_SNAPSHOT_URL` to the proxy's `/snapshot` URL on the LAN and keep `CHARGER_ENABLED = False`, because one service cannot publish charger measurements from two sources. No other configuration migration is required.
+
+### Security
+
+- The snapshot reader is read-only. It accepts only `http://` and `https://` URLs without credentials, query strings or fragments, and it never connects to the OCPP endpoint.
+
 ## [0.2.15] - Unreleased
 
 ### Added
