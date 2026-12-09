@@ -234,6 +234,7 @@ def build_app() -> App:
             config.OCPP_SNAPSHOT_URL,
             ttl=config.OCPP_SNAPSHOT_TTL,
             interval=config.OCPP_SNAPSHOT_INTERVAL,
+            timeout=config.OCPP_SNAPSHOT_TIMEOUT,
         )
     if config.CHARGER_ENABLED or ocpp is not None:
         from dbus_ev.charger import Charger

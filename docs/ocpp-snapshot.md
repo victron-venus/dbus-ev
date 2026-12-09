@@ -16,7 +16,13 @@ expected to be a LAN address of the proxy, for example
 OCPP_SNAPSHOT_URL = "http://10.0.0.58:30901/snapshot"
 OCPP_SNAPSHOT_TTL = 15.0  # s; older snapshots are cleared, not shown
 OCPP_SNAPSHOT_INTERVAL = 5.0  # s; one request at a time
+OCPP_SNAPSHOT_TIMEOUT = 8.0  # s; a stalled LAN request is dropped
 ```
+
+A failed request is retried once after one second, inside the same poll. A
+single dropped or stalled LAN connection therefore does not wait for the next
+interval and does not clear the charger values. Only when both attempts fail
+does the poll count as failed, and that is logged once per outage.
 
 `http://` and `https://` are accepted. Values are rejected with a warning and
 leave the reader off when they carry credentials, a query string, a fragment,
@@ -69,6 +75,7 @@ ssh root@cerbo 'dbus -y com.victronenergy.evcharger.charger /Ac/Power GetValue'
 ssh root@cerbo 'dbus -y com.victronenergy.evcharger.charger /Ac/Energy/Forward GetValue'
 ```
 
-The log shows `OCPP snapshot unavailable: ...` once when the proxy stops
-answering and `OCPP snapshot recovered` when it returns. Repeated failures do
-not repeat the warning.
+The log shows `OCPP snapshot unavailable: ...` when the proxy stops answering
+for a whole poll, including the one-second retry, and `OCPP snapshot recovered`
+when it returns. Repeated failures do not repeat the warning, and a single
+retried request stays silent.

@@ -33,7 +33,9 @@ class Clock:
 
 
 def make_client(fetch, clock=None, ttl=15.0):
-    return OcppSnapshotClient(URL, ttl=ttl, interval=5.0, fetch=fetch, clock=clock or Clock())
+    return OcppSnapshotClient(
+        URL, ttl=ttl, interval=5.0, retry_delay=0.0, fetch=fetch, clock=clock or Clock()
+    )
 
 
 @pytest.fixture(name="charger")
@@ -117,6 +119,65 @@ def test_repeated_failures_log_once_and_recover(caplog):
         assert client.poll() is True
         assert any("recovered" in record.getMessage() for record in caplog.records)
     assert client.snapshot()["status"] == "Charging"
+
+
+def test_a_transient_timeout_is_retried_without_a_warning(caplog):
+    calls = {"count": 0}
+
+    def fetch():
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise TimeoutError("timed out")
+        return SNAPSHOT
+
+    client = make_client(fetch)
+    with caplog.at_level("INFO"):
+        assert client.poll() is True
+    assert calls["count"] == 2
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert client.snapshot()["status"] == "Charging"
+
+
+def test_a_persistent_failure_logs_once_after_the_retry(caplog):
+    calls = {"count": 0}
+
+    def fetch():
+        calls["count"] += 1
+        raise TimeoutError("timed out")
+
+    client = make_client(fetch)
+    with caplog.at_level("INFO"):
+        assert client.poll() is False
+        assert client.poll() is False
+    assert calls["count"] == 4
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelno == logging.WARNING and "unavailable" in r.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert "timed out" in warnings[0].getMessage()
+
+
+def test_last_values_survive_a_failed_poll_within_the_ttl():
+    clock = Clock()
+    state = {"fail": False}
+
+    def fetch():
+        if state["fail"]:
+            raise TimeoutError("timed out")
+        return SNAPSHOT
+
+    client = make_client(fetch, clock=clock, ttl=15.0)
+    assert client.poll() is True
+
+    state["fail"] = True
+    clock.now += 5.0
+    assert client.poll() is False
+    assert client.snapshot()["status"] == "Charging"
+
+    clock.now += 11.0
+    assert client.snapshot() is None
 
 
 def test_non_object_payload_is_rejected():
