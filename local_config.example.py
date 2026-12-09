@@ -43,6 +43,9 @@ OCPP_ENDPOINT = ""
 OCPP_SNAPSHOT_URL = ""
 OCPP_SNAPSHOT_TTL = 15.0  # s; older snapshots are published as unavailable
 OCPP_SNAPSHOT_INTERVAL = 5.0  # s; one request at a time
+# A MeterValues frame older than this is not shown as live while the status
+# transfers energy. The proxy keeps its last frame forever.
+OCPP_METER_MAX_AGE = 90.0  # s
 # Optional local Cerbo acload meter. No round trip through Home Assistant.
 CERBO_METER_INSTANCE = None
 CERBO_METER_TTL = 15.0
