@@ -90,7 +90,9 @@ command path. See [docs/ocpp-endpoint.md](docs/ocpp-endpoint.md).
 `OCPP_SNAPSHOT_URL` reads charger telemetry straight from that proxy over HTTP
 on the LAN, so the GX device keeps the charger visible when Home Assistant or
 the internet is down. `OCPP_SNAPSHOT_TTL` (15 s) clears values older than the
-last good snapshot instead of showing them as live. The reader never writes to
+last good snapshot instead of showing them as live. A failed request is retried
+once after one second before the poll counts as an outage, and
+`OCPP_SNAPSHOT_TIMEOUT` (8 s) limits each request. The reader never writes to
 the proxy and publishes no command path. It is mutually exclusive with
 `CHARGER_ENABLED`, because both own the same charger measurement paths. See
 [docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
