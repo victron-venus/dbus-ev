@@ -1,0 +1,533 @@
+--- /dev/null
++++ b/util/crypto_random.go
+@@ -0,0 +1,25 @@
++package util
++
++import (
++	"crypto/rand"
++	"math/big"
++)
++
++// CryptoRandomString uses the OS cryptographic source for provider nonces and state.
++// The caller supplies a fixed public alphabet, not key material. Entropy failures
++// stop the process instead of silently falling back to predictable randomness.
++func CryptoRandomString(size int, alphabet []rune) string {
++	if size < 0 || len(alphabet) < 2 {
++		panic("invalid random string parameters")
++	}
++	out := make([]rune, size)
++	bound := big.NewInt(int64(len(alphabet)))
++	for i := range out {
++		n, err := rand.Int(rand.Reader, bound)
++		if err != nil {
++			panic(err)
++		}
++		out[i] = alphabet[n.Int64()]
++	}
++	return string(out)
++}
+--- a/util/request/roundtrip.go
++++ b/util/request/roundtrip.go
+@@ -14,6 +14,9 @@
+ 	"github.com/prometheus/client_golang/prometheus"
+ 	"github.com/sandrolain/httpcache"
+ )
++
++// DBusEVTransport is supplied by the dbus-ev engine before any provider is created.
++var DBusEVTransport func(http.RoundTripper) http.RoundTripper
+ 
+ type roundTripper struct {
+ 	log  *util.Logger
+@@ -56,7 +59,7 @@
+ func NewTripper(log *util.Logger, base http.RoundTripper) http.RoundTripper {
+ 	tripper := &roundTripper{
+ 		log:  log,
+-		base: base,
++		base: DBusEVTransport(base),
+ 	}
+ 
+ 	return tripper
+--- a/util/transport/default.go
++++ b/util/transport/default.go
+@@ -10,7 +10,8 @@
+ // Default returns an http.DefaultTransport as http.Transport with reduced dial timeout
+ func Default() *http.Transport {
+ 	return &http.Transport{
+-		Proxy: http.ProxyFromEnvironment,
++		TLSClientConfig: SecureTLSConfig(),
++		Proxy:           http.ProxyFromEnvironment,
+ 		DialContext: (&net.Dialer{
+ 			Timeout:   5 * time.Second, // reduced from 30s
+ 			KeepAlive: 30 * time.Second,
+--- /dev/null
++++ b/util/transport/security.go
+@@ -0,0 +1,54 @@
++package transport
++
++import (
++	"crypto/ecdsa"
++	"crypto/ed25519"
++	"crypto/rsa"
++	"crypto/tls"
++	"crypto/x509"
++	"errors"
++)
++
++// SecureTLSConfig retains normal chain/hostname verification and rejects weak
++// certificate keys before an HTTP request or MQTT credentials can be sent.
++func SecureTLSConfig() *tls.Config {
++	return &tls.Config{
++		MinVersion: tls.VersionTLS12,
++		CipherSuites: []uint16{
++			tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
++			tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
++			tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
++			tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
++			tls.TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
++			tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
++		},
++		VerifyConnection: func(state tls.ConnectionState) error {
++			for _, chain := range state.VerifiedChains {
++				valid := len(chain) > 0
++				for _, cert := range chain {
++					if !strongKey(cert) {
++						valid = false
++						break
++					}
++				}
++				if valid {
++					return nil
++				}
++			}
++			return errors.New("no verified chain with strong certificate keys")
++		},
++	}
++}
++
++func strongKey(cert *x509.Certificate) bool {
++	switch key := cert.PublicKey.(type) {
++	case *rsa.PublicKey:
++		return key.N.BitLen() >= 2048
++	case *ecdsa.PublicKey:
++		return key.Curve.Params().BitSize >= 224
++	case ed25519.PublicKey:
++		return len(key) == ed25519.PublicKeySize
++	default:
++		return false
++	}
++}
+--- a/vehicle/bluelink/cci.go
++++ b/vehicle/bluelink/cci.go
+@@ -576,6 +576,10 @@
+ 		E: e,
+ 	}
+ 
++	if pub.N.BitLen() < 2048 {
++		return "", fmt.Errorf("RSA encryption key must be at least 2048 bits")
++	}
++
+ 	ciphertext, err := rsa.EncryptPKCS1v15(rand.Reader, pub, []byte(password))
+ 	if err != nil {
+ 		return "", err
+--- a/vehicle/bluelink/identity.go
++++ b/vehicle/bluelink/identity.go
+@@ -16,7 +16,6 @@
+ 	"github.com/evcc-io/evcc/util"
+ 	"github.com/evcc-io/evcc/util/oauth"
+ 	"github.com/evcc-io/evcc/util/request"
+-	"github.com/samber/lo"
+ 	"golang.org/x/oauth2"
+ )
+ 
+@@ -74,9 +73,13 @@
+ 	return v
+ }
+ 
++type identityKey struct {
++	uri, brand, user, password string
++}
++
+ var (
+ 	mu         sync.Mutex
+-	identities = make(map[string]*Identity)
++	identities = make(map[identityKey]*Identity)
+ )
+ 
+ // LoginIdentity returns the logged-in identity of the account. Vehicles of the same
+@@ -87,7 +90,7 @@
+ 	defer mu.Unlock()
+ 
+ 	// same spelling as the persisted token, a changed password logs in again
+-	key := strings.Join([]string{config.URI, brand, user, password}, ".")
++	key := identityKey{uri: config.URI, brand: brand, user: user, password: password}
+ 
+ 	// reuse identity instance
+ 	if v := identities[key]; v != nil {
+@@ -113,7 +116,7 @@
+ 
+ 	id := uuid.New().String()
+ 	data := map[string]any{
+-		"pushRegId": lo.RandomString(64, []rune("0123456789ABCDEF")),
++		"pushRegId": util.CryptoRandomString(64, []rune("0123456789ABCDEF")),
+ 		"pushType":  v.config.PushType,
+ 		"uuid":      id,
+ 	}
+--- a/vehicle/bmw/cardata/mqtt.go
++++ b/vehicle/bmw/cardata/mqtt.go
+@@ -18,6 +18,7 @@
+ 	pluginmqtt "github.com/evcc-io/evcc/plugin/mqtt"
+ 	"github.com/evcc-io/evcc/util"
+ 	"github.com/evcc-io/evcc/util/request"
++	"github.com/evcc-io/evcc/util/transport"
+ 	"golang.org/x/oauth2"
+ )
+ 
+@@ -165,7 +166,7 @@
+ }
+ 
+ func (v *MqttConnector) run(ctx context.Context, ts oauth2.TokenSource) {
+-	bo := backoff.NewExponentialBackOff(backoff.WithInitialInterval(time.Second), backoff.WithMaxInterval(time.Minute), backoff.WithMaxElapsedTime(0))
++	bo := backoff.NewExponentialBackOff(backoff.WithInitialInterval(5*time.Minute), backoff.WithMaxInterval(6*time.Hour), backoff.WithRandomizationFactor(0), backoff.WithMaxElapsedTime(0))
+ 
+ 	for ctx.Err() == nil {
+ 		time.Sleep(bo.NextBackOff())
+@@ -200,8 +201,9 @@
+ 
+ 	paho := mqtt.NewClient(
+ 		mqtt.NewClientOptions().
++			SetTLSConfig(transport.SecureTLSConfig()).
+ 			AddBroker(StreamingURL).
+-			SetAutoReconnect(true).
++			SetAutoReconnect(false).
+ 			SetUsername(gcid).
+ 			SetPassword(idToken))
+ 
+--- a/vehicle/bmw/cardata/provider.go
++++ b/vehicle/bmw/cardata/provider.go
+@@ -90,7 +90,7 @@
+ 		return c.State == "ACTIVE" && c.Name == containerName && c.Purpose == requiredVersion
+ 	}); i >= 0 {
+ 		// obsolete containers keep streaming, resulting in duplicate messages
+-		v.deleteObsoleteContainers(containers)
++		// dbus-ev does not delete containers owned by other installations.
+ 		return containers[i].ContainerId, nil
+ 	}
+ 
+@@ -104,7 +104,7 @@
+ 		return "", err
+ 	}
+ 
+-	v.deleteObsoleteContainers(containers)
++	// dbus-ev does not delete containers owned by other installations.
+ 
+ 	return res.ContainerId, nil
+ }
+--- a/vehicle/carwings.go
++++ b/vehicle/carwings.go
+@@ -10,6 +10,7 @@
+ 	"github.com/evcc-io/evcc/api"
+ 	"github.com/evcc-io/evcc/util"
+ 	"github.com/evcc-io/evcc/util/request"
++	"github.com/evcc-io/evcc/util/transport"
+ 	"github.com/joeshaw/carwings"
+ )
+ 
+@@ -57,7 +58,8 @@
+ 
+ 	// http client with high dial/handshake timeout
+ 	transport := request.NewTripper(log, &http.Transport{
+-		Proxy: http.ProxyFromEnvironment, // default
++		TLSClientConfig: transport.SecureTLSConfig(),
++		Proxy:           http.ProxyFromEnvironment, // default
+ 		DialContext: (&net.Dialer{
+ 			Timeout:   carwingsRequestTimeout,
+ 			KeepAlive: 30 * time.Second, // default
+@@ -105,33 +107,9 @@
+ 	return err
+ }
+ 
++// dbus-ev reads the server cache without asking the car to refresh.
+ func (v *CarWings) status() (carwings.BatteryStatus, error) {
+-	// api result is stale
+-	if v.refreshKey != "" {
+-		if err := v.refreshResult(); err != nil {
+-			return carwings.BatteryStatus{}, err
+-		}
+-	}
+-
+-	bs, err := v.session.BatteryStatus()
+-
+-	if err == nil {
+-		if elapsed := time.Since(bs.Timestamp); elapsed > carwingsStatusExpiry {
+-			if err = v.refreshRequest(); err != nil {
+-				return carwings.BatteryStatus{}, err
+-			}
+-
+-			err = api.ErrMustRetry
+-		} else {
+-			// reset if elapsed < carwingsStatusExpiry,
+-			// otherwise next check after soc timeout does not trigger update because refreshResult succeeds on old key
+-			v.refreshKey = ""
+-		}
+-	} else {
+-		err = v.connectIfRequired(err)
+-	}
+-
+-	return bs, err
++	return v.session.BatteryStatus()
+ }
+ 
+ // refreshResult triggers an update if not already in progress, otherwise gets result
+--- a/vehicle/fiat/api.go
++++ b/vehicle/fiat/api.go
+@@ -41,7 +41,7 @@
+ 		"Content-Type":        "application/json",
+ 		"Accept":              "application/json",
+ 		"X-Clientapp-Version": "1.0",
+-		"ClientrequestId":     lo.RandomString(16, lo.LettersCharset),
++		"ClientrequestId":     util.CryptoRandomString(16, lo.LettersCharset),
+ 		"X-Api-Key":           XApiKey,
+ 		"X-Originator-Type":   "web",
+ 		"locale":              "de_de", // only required for pinAuth
+--- a/vehicle/fiat/identity.go
++++ b/vehicle/fiat/identity.go
+@@ -151,7 +151,7 @@
+ 	headers := map[string]string{
+ 		"Content-Type":        "application/json",
+ 		"X-Clientapp-Version": "1.0",
+-		"ClientRequestId":     lo.RandomString(16, lo.LettersCharset),
++		"ClientRequestId":     util.CryptoRandomString(16, lo.LettersCharset),
+ 		"X-Api-Key":           XApiKey,
+ 		"X-Originator-Type":   "web",
+ 	}
+--- a/vehicle/fiat.go
++++ b/vehicle/fiat.go
+@@ -60,7 +60,7 @@
+ 	cc.VIN, err = ensureVehicle(cc.VIN, api.Vehicles)
+ 
+ 	if err == nil {
+-		v.Provider = fiat.NewProvider(api, cc.VIN, cc.PIN, cc.Expiry, cc.Cache)
++		v.Provider = fiat.NewProvider(api, cc.VIN, "", cc.Expiry, cc.Cache)
+ 		v.Controller = fiat.NewController(v.Provider, api, log, cc.VIN, cc.PIN)
+ 	}
+ 
+--- a/vehicle/mazda_identity.go
++++ b/vehicle/mazda_identity.go
+@@ -101,7 +101,8 @@
+ 
++	// Gate authentication without NewTripper's request/response body logging.
+ 	authHTTP := &http.Client{
+ 		Timeout:   request.Timeout,
+-		Transport: transport.Default(),
++		Transport: request.DBusEVTransport(transport.Default()),
+ 	}
+ 
+ 	o := &mazdaIdentity{
+--- a/vehicle/nissan/identity.go
++++ b/vehicle/nissan/identity.go
+@@ -128,7 +128,7 @@
+ 	}()
+ 
+ 	cv := oauth2.GenerateVerifier()
+-	state := lo.RandomString(32, lo.AlphanumericCharset)
++	state := util.CryptoRandomString(32, lo.AlphanumericCharset)
+ 
+ 	uri := OAuth2Config.AuthCodeURL(state, oauth2.S256ChallengeOption(cv),
+ 		oauth2.SetAuthURLParam("locale", Locale),
+--- a/vehicle/nissan/provider.go
++++ b/vehicle/nissan/provider.go
+@@ -1,7 +1,6 @@
+ package nissan
+ 
+ import (
+-	"fmt"
+ 	"math"
+ 	"time"
+ 
+@@ -39,46 +38,9 @@
+ 	return impl
+ }
+ 
++// dbus-ev never calls the active-refresh callback, including after read failures.
+ func (v *Provider) status(battery func() (StatusResponse, error), refresh func() (ActionResponse, error)) (StatusResponse, error) {
+-	res, err := battery()
+-
+-	if err == nil {
+-		// result valid?
+-		updated := res.Attributes.Updated
+-		if time.Since(updated) < v.expiry || updated.IsZero() {
+-			v.refreshTime = time.Time{}
+-			return res, err
+-		}
+-	}
+-
+-	// request a refresh, irrespective of a previous error
+-	if v.refreshTime.IsZero() {
+-		if _, err = refresh(); err == nil {
+-			v.refreshTime = time.Now()
+-			err = api.ErrMustRetry
+-		}
+-
+-		return res, err
+-	}
+-
+-	// refresh finally expired
+-	if time.Since(v.refreshTime) > refreshTimeout {
+-		v.refreshTime = time.Time{}
+-		if err == nil {
+-			err = api.ErrTimeout
+-		}
+-	} else {
+-		if len(res.Errors) > 0 {
+-			// extract error code
+-			e := res.Errors[0]
+-			err = fmt.Errorf("%s: %s", e.Code, e.Detail)
+-		} else {
+-			// wait for refresh, irrespective of a previous error
+-			err = api.ErrMustRetry
+-		}
+-	}
+-
+-	return res, err
++	return battery()
+ }
+ 
+ var _ api.Battery = (*Provider)(nil)
+--- a/vehicle/saic/api.go
++++ b/vehicle/saic/api.go
+@@ -103,8 +103,8 @@
+ 
+ // repeatRequest polls for the deferred answer in the background
+ func (v *API) repeatRequest(path string, event_id string) {
+-	for count := range 20 {
+-		time.Sleep(2 * time.Second)
++	for count := range 3 {
++		time.Sleep(20 * time.Second)
+ 		v.log.TRACE.Printf("repeated query %d", count)
+ 		// success stores the value (stateValid); a hard error stops the loop
+ 		if err := v.doRepeatedRequest(path, event_id); err != api.ErrMustRetry {
+--- a/vehicle/saic/identity.go
++++ b/vehicle/saic/identity.go
+@@ -36,7 +36,7 @@
+ 		baseUrl:  baseUrl,
+ 	}
+ 
+-	v.deviceId = lo.RandomString(64, lo.AlphanumericCharset) + "###com.saicmotor.europecar"
++	v.deviceId = util.CryptoRandomString(64, lo.AlphanumericCharset) + "###com.saicmotor.europecar"
+ 
+ 	v.Client.Transport = &transport.Decorator{
+ 		Decorator: requests.Decorate,
+--- a/vehicle/smart/hello/helper.go
++++ b/vehicle/smart/hello/helper.go
+@@ -6,6 +6,7 @@
+ 	"crypto/sha1"
+ 	"encoding/base64"
+ 	"fmt"
++	"github.com/evcc-io/evcc/util"
+ 	"io"
+ 	"net/url"
+ 	"strconv"
+@@ -15,7 +16,7 @@
+ )
+ 
+ func createSignature(method, path string, params url.Values, body io.Reader) (string, string, string, error) {
+-	nonce := lo.RandomString(16, lo.AlphanumericCharset)
++	nonce := util.CryptoRandomString(16, lo.AlphanumericCharset)
+ 	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
+ 
+ 	md5Hash := "1B2M2Y8AsgTpgAmY7PhCfg=="
+--- a/vehicle/smart/hello/identity.go
++++ b/vehicle/smart/hello/identity.go
+@@ -51,7 +51,7 @@
+ 			v.log.WARN.Printf("load state: %v", err)
+ 		}
+ 		// no usable persisted state — generate a fresh device ID (sent in login headers)
+-		state.DeviceID = lo.RandomString(16, lo.AlphanumericCharset)
++		state.DeviceID = util.CryptoRandomString(16, lo.AlphanumericCharset)
+ 	}
+ 
+ 	// deviceID must be set before any login — it is sent in request headers.
+--- a/vehicle/toyota/provider.go
++++ b/vehicle/toyota/provider.go
+@@ -1,8 +1,6 @@
+ package toyota
+ 
+ import (
+-	"strings"
+-	"sync"
+ 	"time"
+ 
+ 	"github.com/evcc-io/evcc/api"
+@@ -16,46 +14,12 @@
+ 	refresh func() error
+ }
+ 
++// dbus-ev reads cloud state without requesting a TCU update while charging.
+ func NewProvider(log *util.Logger, api *API, vin string, cache time.Duration) *Provider {
+-	var (
+-		mu          sync.Mutex
+-		lastRefresh time.Time
+-	)
+-
+-	refresh := func() error {
+-		err := api.RefreshStatus(vin)
+-		if err == nil {
+-			mu.Lock()
+-			lastRefresh = time.Now()
+-			mu.Unlock()
+-		}
+-		return err
++	return &Provider{
++		status:  util.ResettableCached(func() (Status, error) { return api.Status(vin) }, cache),
++		refresh: func() error { return api.RefreshStatus(vin) },
+ 	}
+-
+-	impl := &Provider{
+-		status: util.ResettableCached(func() (Status, error) {
+-			res, err := api.Status(vin)
+-			if err != nil {
+-				return res, err
+-			}
+-
+-			// While charging, periodically ask the TCU to push fresh data
+-			// to the cloud so subsequent polls return up-to-date SOC values.
+-			mu.Lock()
+-			needsRefresh := strings.EqualFold(res.Payload.ChargingStatus, "charging") && time.Since(lastRefresh) >= refreshInterval
+-			mu.Unlock()
+-			if needsRefresh {
+-				if err := refresh(); err != nil {
+-					log.ERROR.Printf("status refresh: %v", err)
+-				}
+-			}
+-
+-			return res, nil
+-		}, cache),
+-		refresh: refresh,
+-	}
+-
+-	return impl
+ }
+ 
+ var _ api.Resurrector = (*Provider)(nil)
+--- a/vehicle/vag/vwidentity/endpoint.go
++++ b/vehicle/vag/vwidentity/endpoint.go
+@@ -92,7 +92,7 @@
+ 
+ 	// add nonce and state
+ 	query := url.Values{
+-		"nonce": {lo.RandomString(43, lo.LettersCharset)},
++		"nonce": {util.CryptoRandomString(43, lo.LettersCharset)},
+ 		"state": {uuid.New().String()},
+ 	}
+ 
+--- a/vehicle/vw/eudataact/api.go
++++ b/vehicle/vw/eudataact/api.go
+@@ -167,7 +167,7 @@
+ 		"state":         {fmt.Sprintf("de__en__%s", v.brand.state)},
+ 		"redirect_uri":  {RedirectURI},
+ 		"prompt":        {"login"},
+-		"nonce":         {lo.RandomString(43, lo.LettersCharset)},
++		"nonce":         {util.CryptoRandomString(43, lo.LettersCharset)},
+ 	}
+ 
+ 	resp, err := client.Get(vwidentity.Config.AuthURL + "?" + q.Encode())

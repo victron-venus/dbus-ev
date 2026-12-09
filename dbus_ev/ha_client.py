@@ -8,9 +8,8 @@ import json
 import logging
 import math
 import time
+from dataclasses import dataclass
 from typing import Any
-
-import requests
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +35,24 @@ TEMPLATE_BODY = """{{ {
   "odometer_unit": state_attr('@ODOMETER@', 'unit_of_measurement') if '@ODOMETER@' != '' else none,
   "range_to_go_unit": state_attr('@RANGE_TO_GO@', 'unit_of_measurement') if '@RANGE_TO_GO@' != '' else none
 } | to_json }}"""
+
+
+@dataclass(frozen=True)
+class HaEntities:
+    """Home Assistant entity IDs fetched through one template request."""
+
+    soc: str = ""
+    target_soc: str = ""
+    vin: str = ""
+    battery_capacity: str = ""
+    charging_state: str = ""
+    odometer: str = ""
+    range_to_go: str = ""
+    latitude: str = ""
+    longitude: str = ""
+    at_site: str = ""
+    current: str = ""
+    power: str = ""
 
 
 class HomeAssistantError(Exception):
@@ -76,6 +93,28 @@ class CircuitBreaker:
         if self._opened_at is None and self._failures >= self.threshold:
             self._opened_at = time.monotonic()
             logger.warning("Circuit breaker OPEN after %i consecutive failures", self._failures)
+
+
+def _state_float(s: Any) -> float | None:
+    if s is None:
+        return None
+    s = str(s).strip()
+    if s == "" or s.lower() in ("none", "unknown", "unavailable"):
+        return None
+    try:
+        value = float(s)
+        return value if math.isfinite(value) else None
+    except ValueError:
+        return None
+
+
+def _state_text(s: Any) -> str | None:
+    if s is None:
+        return None
+    s = str(s).strip()
+    if s == "" or s.lower() in ("none", "unknown", "unavailable"):
+        return None
+    return s
 
 
 def state_is_on(state: Any) -> bool | None:
@@ -202,36 +241,20 @@ class HaClient:
         self,
         base_url: str,
         token: str,
+        entities: HaEntities,
         *,
-        soc_entity: str,
-        target_soc_entity: str,
-        vin_entity: str,
-        battery_capacity_entity: str,
-        charging_state_entity: str,
-        odometer_entity: str,
-        range_to_go_entity: str,
-        latitude_entity: str,
-        longitude_entity: str,
-        at_site_entity: str,
-        current_entity: str,
-        power_entity: str,
         timeout: float = 3.0,
         breaker: CircuitBreaker | None = None,
     ) -> None:
+        # Mercedes shares the pure state mapping above but never makes HA
+        # requests. Keep the requests/urllib3 stack out of that backend.
+        import requests  # pylint: disable=import-outside-toplevel
+
+        from .ha_tls import VerifiedHTTPSAdapter  # pylint: disable=import-outside-toplevel
+
         self.base_url = base_url.rstrip("/")
         self.token = token
-        self.soc_entity = soc_entity
-        self.target_soc_entity = target_soc_entity
-        self.vin_entity = vin_entity
-        self.battery_capacity_entity = battery_capacity_entity
-        self.charging_state_entity = charging_state_entity
-        self.odometer_entity = odometer_entity
-        self.range_to_go_entity = range_to_go_entity
-        self.latitude_entity = latitude_entity
-        self.longitude_entity = longitude_entity
-        self.at_site_entity = at_site_entity
-        self.current_entity = current_entity
-        self.power_entity = power_entity
+        self.entities = entities
         self.timeout = timeout
         self.breaker = breaker or CircuitBreaker()
         # Last-known-good snapshot, served while HA is unreachable.
@@ -250,21 +273,24 @@ class HaClient:
             "power": None,
         }
         self._template = build_template(
-            soc_entity=soc_entity,
-            target_soc_entity=target_soc_entity,
-            vin_entity=vin_entity,
-            battery_capacity_entity=battery_capacity_entity,
-            charging_state_entity=charging_state_entity,
-            odometer_entity=odometer_entity,
-            range_to_go_entity=range_to_go_entity,
-            latitude_entity=latitude_entity,
-            longitude_entity=longitude_entity,
-            at_site_entity=at_site_entity,
-            current_entity=current_entity,
-            power_entity=power_entity,
+            soc_entity=entities.soc,
+            target_soc_entity=entities.target_soc,
+            vin_entity=entities.vin,
+            battery_capacity_entity=entities.battery_capacity,
+            charging_state_entity=entities.charging_state,
+            odometer_entity=entities.odometer,
+            range_to_go_entity=entities.range_to_go,
+            latitude_entity=entities.latitude,
+            longitude_entity=entities.longitude,
+            at_site_entity=entities.at_site,
+            current_entity=entities.current,
+            power_entity=entities.power,
         )
         self._configured = bool(base_url and token)
         self._session = requests.Session()
+        self._session.mount("https://", VerifiedHTTPSAdapter())
+        self._timeout_error = requests.exceptions.Timeout
+        self._request_error = requests.exceptions.RequestException
         if token:
             self._session.headers.update(
                 {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
@@ -345,60 +371,39 @@ class HaClient:
             if not isinstance(data, dict):
                 raise HomeAssistantAPIError("HA template response must be a JSON object")
 
-            # Helper to convert string to float or None
-            def to_float(s: Any) -> float | None:
-                if s is None:
-                    return None
-                s = str(s).strip()
-                if s == "" or s.lower() in ("none", "unknown", "unavailable"):
-                    return None
-                try:
-                    value = float(s)
-                    return value if math.isfinite(value) else None
-                except ValueError:
-                    return None
-
-            def to_str(s: Any) -> str | None:
-                if s is None:
-                    return None
-                s = str(s).strip()
-                if s == "" or s.lower() in ("none", "unknown", "unavailable"):
-                    return None
-                return s
-
-            soc = to_float(data.get("soc"))
-            target_soc = to_float(data.get("target_soc"))
-            vin = to_str(data.get("vin"))
-            battery_capacity = to_float(data.get("battery_capacity"))
-            charging_state = map_charging_state(to_str(data.get("charging_state")))
-            odometer = to_float(data.get("odometer"))
-            range_to_go = to_float(data.get("range_to_go"))
-            latitude = to_float(data.get("latitude"))
-            longitude = to_float(data.get("longitude"))
+            soc = _state_float(data.get("soc"))
+            target_soc = _state_float(data.get("target_soc"))
+            vin = _state_text(data.get("vin"))
+            battery_capacity = _state_float(data.get("battery_capacity"))
+            charging_state = map_charging_state(_state_text(data.get("charging_state")))
+            odometer = _state_float(data.get("odometer"))
+            range_to_go = _state_float(data.get("range_to_go"))
+            latitude = _state_float(data.get("latitude"))
+            longitude = _state_float(data.get("longitude"))
             at_site = state_is_on(data.get("at_site"))
-            current = to_float(data.get("current"))
-            power = to_float(data.get("power"))
+            current = _state_float(data.get("current"))
+            power = _state_float(data.get("power"))
 
             # Normalize units from HA unit_of_measurement to what the
             # Venus dbus wiki expects. HA reports power in kW; /Ac/Power is
             # W. Odometer/range-to-go may be miles; wiki expects km.
             power = self._normalize_unit(
                 power,
-                self.power_entity,
+                self.entities.power,
                 {"kw": 1000.0},
                 {"kw", "w", "watt"},
                 data.get("power_unit"),
             )
             odometer = self._normalize_unit(
                 odometer,
-                self.odometer_entity,
+                self.entities.odometer,
                 {"mi": 1.609344, "mile": 1.609344, "miles": 1.609344},
                 {"mi", "mile", "miles", "km", "kilometer", "kilometre", "kilo"},
                 data.get("odometer_unit"),
             )
             range_to_go = self._normalize_unit(
                 range_to_go,
-                self.range_to_go_entity,
+                self.entities.range_to_go,
                 {"mi": 1.609344, "mile": 1.609344, "miles": 1.609344},
                 {"mi", "mile", "miles", "km", "kilometer", "kilometre", "kilo"},
                 data.get("range_to_go_unit"),
@@ -437,10 +442,10 @@ class HaClient:
                 )
             }
             self.breaker.record_success()
-        except requests.exceptions.Timeout as exc:
+        except self._timeout_error as exc:
             self.breaker.record_failure()
             self._log_error_throttled(f"HA timeout: {exc}")
-        except requests.exceptions.RequestException as exc:
+        except self._request_error as exc:
             self.breaker.record_failure()
             self._log_error_throttled(f"HA connection error: {exc}")
         except HomeAssistantError as exc:

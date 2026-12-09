@@ -28,7 +28,7 @@ fi
 LOCAL_ONLY="local_config.py"
 
 # Runtime items shipped at the repo root and installed at INSTALL_DIR root.
-RUNTIME_ITEMS="update.sh dbus_ev version setup gitHubInfo local_config.example.py"
+RUNTIME_ITEMS="update.sh dbus_ev version setup gitHubInfo local_config.example.py configure.py ha install-mercedes-deps.sh install-tls-deps.sh requirements-mercedes.txt requirements-tls.txt requirements-tls-armv7.txt"
 
 # Flat-file leftovers that must never survive an update (we run `python3 -m
 # dbus_ev`; a stale root main.py would shadow the package).
@@ -38,15 +38,75 @@ sep() { echo "=== dbus-ev update: $*"; }
 
 # Fail before stopping the existing service if the firmware lacks dependencies.
 # Provision packages separately; never modify the system Python during an update.
-PYTHONDONTWRITEBYTECODE=1 python3 - <<'PYTHON'
+PYTHONPATH="/data/setupOptions/dbus-ev/python${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 python3 - "$SRC_DIR" "$INSTALL_DIR" <<'PYTHON'
 import sys
-if sys.version_info < (3, 11):
-    raise SystemExit("Python 3.11 or newer is required")
+from pathlib import Path
+if sys.version_info[:2] != (3, 12):
+    raise SystemExit("Python 3.12.x from Venus OS is required")
 import requests, dbus
+try:
+    import cryptography, cffi, _cffi_backend
+    from cryptography import x509
+    from importlib.metadata import version
+    if tuple(int(v) for v in version("cryptography").split(".")[:3]) < (50, 0, 2):
+        raise ImportError("cryptography 50.0.2 or newer is required")
+    if tuple(int(v) for v in version("cffi").split(".")[:2]) < (2, 0):
+        raise ImportError("cffi 2.0 or newer is required")
+except ImportError as exc:
+    raise SystemExit("Missing TLS dependency: run install-tls-deps.sh before updating") from exc
 sys.path.insert(0, "/opt/victronenergy/dbus-systemcalc-py/ext/velib_python")
 from gi.repository import GLib
 from vedbus import VeDbusService
+# Inspect the configuration that will actually be used, before stopping workers.
+import os
+import json
+root = Path(sys.argv[1] if os.environ.get("PUSH_LOCAL_CONFIG") == "1" else sys.argv[2])
+config_file = root / "local_config.py"
+values = {}
+if config_file.exists():
+    exec(compile(config_file.read_text(), str(config_file), "exec"), values)
+options_file = Path(os.environ.get("DBUS_EV_SETUP_OPTIONS", "/data/setupOptions/dbus-ev/options.json"))
+if options_file.exists():
+    options = json.loads(options_file.read_text())
+    for key in ("HA_MQTT_ENABLED", "DATA_SOURCE"):
+        if key in options:
+            values[key] = options[key]
+if values.get("DATA_SOURCE") == "mercedes":
+    try:
+        import aiohttp, google.protobuf, paho.mqtt.client
+    except ImportError as exc:
+        raise SystemExit("Missing Mercedes dependencies: run install-mercedes-deps.sh first") from exc
+if values.get("HA_MQTT_ENABLED") or values.get("CERBO_METER_INSTANCE") is not None:
+    import paho.mqtt.client
+if values.get("DATA_SOURCE") == "evcc":
+    # Validate private configuration and executable locally; never log in from setup.
+    sys.path.insert(0, sys.argv[1])
+    from dbus_ev.providers.evcc import EvccClient
+    EvccClient(
+        binary=values.get("EVCC_BINARY", "/data/setupOptions/dbus-ev/bin/vehicle-engine"),
+        config_file=values.get("EVCC_CONFIG_FILE", "/data/setupOptions/dbus-ev/vehicle.json"),
+        state_file=values.get("EVCC_STATE_FILE", "/data/setupOptions/dbus-ev/vehicle-state.json"),
+        interval=values.get("EVCC_POLL_INTERVAL", 3600),
+        stale_timeout=values.get("EVCC_STALE_TIMEOUT", 7500),
+    )
 PYTHON
+
+# A second owner must not advertise the same charger. Migration stops/removes
+# the old package's service before enabling CHARGER_ENABLED in this package.
+if [ -e /service/dbus-evcharger ] && python3 - "$SRC_DIR" "$INSTALL_DIR" <<'PYTHON'
+import os, sys
+from pathlib import Path
+root = Path(sys.argv[1] if os.environ.get("PUSH_LOCAL_CONFIG") == "1" else sys.argv[2])
+p = root / "local_config.py"
+values = {}
+if p.exists():
+    exec(compile(p.read_text(), str(p), "exec"), values)
+raise SystemExit(0 if values.get("CHARGER_ENABLED") else 1)
+PYTHON
+then
+    echo "Remove the old /service/dbus-evcharger before enabling the unified charger" >&2
+    exit 1
+fi
 
 command -v svc >/dev/null
 command -v svstat >/dev/null

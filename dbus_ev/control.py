@@ -6,6 +6,7 @@ Pump has no auto rules; it is driven by manual /Mode writes only.
 """
 
 import logging
+import math
 import time
 
 logger = logging.getLogger(__name__)
@@ -27,7 +28,7 @@ class ValveController:
         min_switch_interval: float,
         clock=time.monotonic,
     ) -> None:
-        if not stop_value > start_value:
+        if stop_value <= start_value or math.isnan(stop_value) or math.isnan(start_value):
             raise ValueError("VALVE_STOP_VALUE must be greater than VALVE_START_VALUE")
         self.start_value = start_value
         self.stop_value = stop_value
@@ -68,12 +69,12 @@ class ValveController:
         if stale:
             return False, "stale-close"
 
-        assert level is not None
-        if level <= self.start_value:
+        if level is not None and level <= self.start_value:
             target, why = True, "auto-open"
-        elif level >= self.stop_value:
+        elif level is not None and level >= self.stop_value:
             target, why = False, "auto-close"
         else:
+            # Missing or in-range readings hold until the freshness timeout.
             return self._desired, "hold"
 
         # Anti-chatter: never flip faster than min_switch_interval.
