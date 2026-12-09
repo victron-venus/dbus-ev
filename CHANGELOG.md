@@ -1,6 +1,20 @@
 # Changelog
 
-## [0.2.18] - Unreleased
+## [0.2.19] - Unreleased
+
+### Fixed
+
+- Stop an old `MeterValues` frame from looking live while the charge point still reports that energy flows. The proxy keeps its last frame forever, so a charge point that stopped sending frames published stale power. A frame older than `OCPP_METER_MAX_AGE` (90 s by default) now leaves power, current and voltage unknown; the lifetime energy register stays. A snapshot without `meterUpdatedAt` keeps its readings.
+
+### Upgrade
+
+Use the existing update procedure and preserve local configuration. No new setting is required; `OCPP_METER_MAX_AGE` has a safe default.
+
+### Security
+
+- The change only decides when a reading is too old to publish. The snapshot reader stays read-only, keeps the same URL checks, and adds no command path and no network destination.
+
+## [0.2.18] - 2026-12-09
 
 ### Fixed
 

@@ -250,6 +250,7 @@ def build_app() -> App:
             name=config.CHARGER_NAME,
             connection=connection,
             ocpp_endpoint=config.OCPP_ENDPOINT,
+            meter_max_age=config.OCPP_METER_MAX_AGE,
         )
     services = EVEvices(
         ev_instance=config.DEVICE_INSTANCE,
