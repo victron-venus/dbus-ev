@@ -308,11 +308,20 @@ def test_a_stale_frame_still_publishes_zero_for_a_suspended_status(charger, monk
             "status": status,
             "transactionId": 7,
             "meterUpdatedAt": "2026-12-09T21:55:00Z",
-            "meter": {"Power.Active.Import": {"value": 4180.5, "unit": "W"}},
+            "meter": {
+                "Power.Active.Import": {"value": 4180.5, "unit": "W"},
+                "Current.Import": {"value": 18.2, "unit": "A"},
+                "Voltage": {"value": 229.8, "unit": "V"},
+            },
         }
     )
 
-    assert charger.service.svc["/Ac/Power"] == 0
+    svc = charger.service.svc
+    assert svc["/Ac/Power"] == 0
+    assert svc["/Ac/L1/Power"] == 0
+    # The old frame cannot keep current and voltage alive either.
+    assert svc["/Current"] is None
+    assert svc["/Ac/L1/Voltage"] is None
 
 
 @pytest.mark.parametrize("status", ["SuspendedEV", "SuspendedEVSE"])

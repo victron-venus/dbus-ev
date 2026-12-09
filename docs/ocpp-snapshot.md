@@ -69,13 +69,13 @@ as inverter-control can then tell "no EV load now" from "no EV data"; without
 the zero it treats an idle charger as a missing meter.
 
 A `MeterValues` frame older than `OCPP_METER_MAX_AGE` (90 s by default) is not
-a live reading. While the status is not in the no-energy list above, a frame
-older than this bound leaves `/Ac/Power`, `/Ac/L1/Power`, `/Current` and
-`/Ac/L1/Voltage` unknown. The lifetime `/Ac/Energy/Forward` register stays. The
-proxy keeps the last frame forever, so a charge point that stops sending
-frames would otherwise look live. A snapshot without `meterUpdatedAt` keeps
-its readings, because the age cannot be proven. A no-energy status still
-publishes 0 W as described above.
+a live reading: `/Current` and `/Ac/L1/Voltage` become unknown for any status.
+While the status is not in the no-energy list above, `/Ac/Power` and
+`/Ac/L1/Power` also become unknown. The lifetime `/Ac/Energy/Forward` register
+stays. The proxy keeps the last frame forever, so a charge point that stops
+sending frames would otherwise look live. A snapshot without `meterUpdatedAt`
+keeps its readings, because the age cannot be proven. A no-energy status still
+publishes 0 W for the power paths as described above.
 
 An empty `meter` in the proxy snapshot means the charge point sends no
 `MeterValues` frames, which is normal when no session runs. The proxy keeps the
