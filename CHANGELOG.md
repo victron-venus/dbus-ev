@@ -2,31 +2,23 @@
 
 ## [0.2.17] - Unreleased
 
+### Added
+
+- Read charger telemetry directly from the OCPP proxy over HTTP on the LAN with `OCPP_SNAPSHOT_URL`, so the GX device keeps charger power, current, voltage, energy and status when Home Assistant or the internet is down. See [docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
+
 ### Fixed
 
 - Make the LAN read of the OCPP proxy tolerant of one stalled request: a failed poll is retried once after one second before it counts as an outage, and the socket timeout is configurable with `OCPP_SNAPSHOT_TIMEOUT` (8 s by default). The charger values stay published while the retry succeeds, and the warning still appears once per real outage.
 
 ### Upgrade
 
-Use the existing update procedure and preserve local configuration. No new setting is required; `OCPP_SNAPSHOT_TIMEOUT` has a safe default. No other configuration migration is required.
-
-### Security
-
-The retry changes only the local read of the proxy. The snapshot reader stays read-only, keeps the same URL checks (`http://` and `https://` only, no credentials, query string or fragment), and still sends no OCPP frame and opens no CSMS session. A longer timeout and one extra request add no command path and no new network destination. Certificate and hostname verification stay enabled for `https://` URLs.
-
-## [0.2.16] - Unreleased
-
-### Added
-
-- Read charger telemetry directly from the OCPP proxy over HTTP on the LAN with `OCPP_SNAPSHOT_URL`, so the GX device keeps charger power, current, voltage, energy and status when Home Assistant or the internet is down. See [docs/ocpp-snapshot.md](docs/ocpp-snapshot.md).
-
-### Upgrade
-
-Use the existing update procedure and preserve local configuration. Provision the pinned TLS dependencies with `install-tls-deps.sh` before updating. Set `OCPP_SNAPSHOT_URL` to the proxy's `/snapshot` URL on the LAN and keep `CHARGER_ENABLED = False`, because one service cannot publish charger measurements from two sources. No other configuration migration is required.
+Use the existing update procedure and preserve local configuration. Provision the pinned TLS dependencies with `install-tls-deps.sh` before updating. Set `OCPP_SNAPSHOT_URL` to the proxy's `/snapshot` URL on the LAN and keep `CHARGER_ENABLED = False`, because one service cannot publish charger measurements from two sources. No new setting is required; `OCPP_SNAPSHOT_TIMEOUT` has a safe default. No other configuration migration is required.
 
 ### Security
 
 - The snapshot reader is read-only. It accepts only `http://` and `https://` URLs without credentials, query strings or fragments, and it never connects to the OCPP endpoint.
+
+The retry changes only the local read of the proxy. The snapshot reader stays read-only, keeps the same URL checks (`http://` and `https://` only, no credentials, query string or fragment), and still sends no OCPP frame and opens no CSMS session. A longer timeout and one extra request add no command path and no new network destination. Certificate and hostname verification stay enabled for `https://` URLs.
 
 ## [0.2.15] - Unreleased
 
