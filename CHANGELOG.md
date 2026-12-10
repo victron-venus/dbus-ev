@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.20] - Unreleased
+
+### Fixed
+
+- Clear current and voltage when the last `MeterValues` frame is older than `OCPP_METER_MAX_AGE`, whatever the charge point status is. A status without energy published 0 W, but the old frame still kept `/Current` and `/Ac/L1/Voltage` alive.
+
+### Upgrade
+
+Use the existing update procedure and preserve local configuration. No new setting is required.
+
+### Security
+
+- The change only decides when a reading is too old to publish. The snapshot reader stays read-only, keeps the same URL checks, and adds no command path and no network destination.
+
 ## [0.2.19] - 2026-12-09
 
 ### Fixed

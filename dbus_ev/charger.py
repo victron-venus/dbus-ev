@@ -204,7 +204,9 @@ class Charger:
             l1_power = 0.0
         current, _ = _sample(meter, "Current.Import", "Current.Import.Phase.L1")
         voltage, _ = _sample(meter, "Voltage", "Voltage.Phase.L1")
-        if stale:
+        if stale_frame:
+            # Current and voltage come from the same old frame, so they are
+            # not live either, whatever the status says about energy flow.
             current = None
             voltage = None
         raw_energy, energy_unit = _sample(meter, "Energy.Active.Import.Register")
