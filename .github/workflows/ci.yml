@@ -5,7 +5,10 @@ on:
 
 permissions:
   contents: read
-  actions: write
+  # A reusable-workflow caller must declare this grant at top level for quality-gate
+  # to pass `actions: write`; the ladder's gate reads tier conclusions and its closer
+  # cancels tiers left without a runner.
+  actions: write  # NOSONAR - the grant cannot move to job level: a caller may only grant what the called workflow declares here
 
 jobs:
   ci:
