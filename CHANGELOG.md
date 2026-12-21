@@ -1,5 +1,74 @@
 # Changelog
 
+## [0.2.21] - Unreleased
+
+### Changed
+
+- chore(deps): refresh pip-compile outputs application dependencies (#280)
+- chore(deps): update github actions and reusable workflows (#278)
+- ci: render the toolkit pin at e8b0536b (#279)
+- ci: render the toolkit pin at cb4d137b (#277)
+- ci: render the toolkit pin at f54b96a9 (#276)
+- ci: render the toolkit pin at 16fa162d (#275)
+- ci: render the toolkit pin at 938ad185 (#274)
+- chore(deps): update application dependencies (#265)
+- ci: render the toolkit pin at fb307909 (#273)
+- fix(vehicle-engine): move golang.org/x/net to 0.64.0 (#272)
+- ci: render the toolkit pin at ef16a77c (#271)
+- ci: render the toolkit pin at 9a977edb (#270)
+- ci: render the toolkit pin at 519b64d2 (#269)
+- ci: render the toolkit pin at 4f9519d2 (#268)
+- ci: render the toolkit pin at 193c1c98 (#267)
+- ci: render the toolkit pin at 5dbab6f5 (#266)
+- ci: render the toolkit pin at 83e3e723 (#263)
+- ci: render the toolkit pin at 6340be59 (#262)
+- ci: delete the workflow files at .github that never run (#261)
+- ci: render at toolkit 89b4bf4a (#260)
+- chore(deps): update github actions and reusable workflows (#258)
+- ci: render at toolkit 8b4c4f83 (#257)
+- chore(deps): update github actions and reusable workflows (#255)
+- ci: call the ladder at the revision the rest of the tree runs (#256)
+- chore(deps): update github actions and reusable workflows (#254)
+- ci: render at toolkit 4ca9fd7b (six-tier runner ladder) (#253)
+- ci: re-vendor onto the 955981c5 toolkit and its bundles (#252)
+- ci: re-vendor onto the f4e4630b toolkit and its bundles (#251)
+- ci: pin the runner ladder to dcfc971a (#250)
+- ci: re-render the release engine at the merged toolkit revision (#249)
+- ci: pin the runner ladder to 70e50681 (#248)
+- chore(deps): update application dependencies (#247)
+- ci: pin the runner ladder to the merged toolkit revision (#246)
+- ci: unify the toolkit pin on one revision (#245)
+- chore(deps): update github actions and reusable workflows (#244)
+- ci: pin the runner ladder at 2ebd427 (#243)
+- ci: run the suite through the shared runner ladder (#242)
+- chore(deps): update github actions and reusable workflows (#241)
+- chore(ci): move the toolkit pin to 4978df4 (#240)
+- chore(ci): render the release tooling from the current toolkit revision (#239)
+- Update Application dependencies (#230)
+- ci: move the vendored toolkit files to the current revision (#238)
+- ci: align the remaining toolkit callers with the recorded revision (#237)
+- ci: declare the single-entry release queue and re-render the toolkit (#236)
+- chore(ci): retarget local workflow toolkit pins to current revision (#235)
+- ci: declare the single-entry release queue and re-render the toolkit (#234)
+- ci: declare the single-entry release queue and re-render the toolkit (#233)
+- fix(ci): align reusable-workflow permissions; remove invalid concurrency queue key (#232)
+- chore(ci): sync the generated workflows to the current toolkit (#231)
+- chore(ci): pin the v0.1.18 toolkit revision and re-render (#229)
+- chore(ci): pin the v0.1.17 toolkit revision and re-render (#228)
+- chore: bump Go toolchain to 1.27.5 (#227)
+- chore(ci): pin the released toolkit revision and add the vendored drift check (#226)
+- fix(ci): let the release gate use the shared runner ladder (#225)
+- Update GitHub Actions and reusable workflows (#224)
+- fix(release): publish stable without an environment reviewer rule (#223)
+
+### Upgrade
+
+TODO(release-owner)
+
+### Security
+
+TODO(release-owner)
+
 ## [0.2.20] - 2026-12-09
 
 ### Fixed
